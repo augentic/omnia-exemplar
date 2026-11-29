@@ -29,9 +29,6 @@ pub async fn process(message: &MotionMessage) -> Result<()> {
         return Err(MotionError::BadTime("future-dated serial data message".to_string()).into());
     }
 
-    let state = keyvalue::default().await?;
-    update_timestamp(&state, timestamp, vehicle_id).await?;
-
     let Some(serial_data) = message.serial_data.as_ref() else {
         return Err(bad_request!("missing serialData"));
     };
@@ -39,24 +36,21 @@ pub async fn process(message: &MotionMessage) -> Result<()> {
         return Err(bad_request!("missing decoded serial data"));
     };
 
-    allocate(&state, vehicle_id, decoded, timestamp).await
-}
+    let state = keyvalue::default().await?;
 
-// Updates the timestamp if it is newer than the previously stored timestamp.
-async fn update_timestamp(state: &Bucket, timestamp: i64, vehicle_id: &str) -> Result<()> {
-    let key = state_keys::serial_timestamp(vehicle_id);
-
-    // check previous timestamp
-    if let Some(prev) = state.get_json::<i64>(&key).await?
-        && prev >= timestamp
-    {
-        return Err(MotionError::BadTime("outdated serial data message".to_string()).into());
+    // already applied or superseded
+    if let Some(applied) = state.get_json::<i64>(&state_keys::serial_timestamp(vehicle_id)).await? {
+        if applied == timestamp {
+            tracing::info!(monotonic_counter.duplicate_sign_on = 1);
+            return Ok(());
+        }
+        if applied > timestamp {
+            tracing::info!(monotonic_counter.stale_sign_on = 1);
+            return Ok(());
+        }
     }
 
-    // store new timestamp
-    state.set_json(&key, &timestamp, Some(TTL_SERIAL_TIMESTAMP)).await?;
-
-    Ok(())
+    allocate(&state, vehicle_id, decoded, timestamp).await
 }
 
 async fn allocate(
@@ -77,22 +71,30 @@ async fn allocate(
     };
 
     let Some(prev) = state.get_json::<TripInstance>(&trip_key).await? else {
-        return Ok(());
+        return record_applied(state, vehicle_id, event_timestamp).await;
     };
     if prev.trip_id == trip_id {
-        return Ok(());
+        return record_applied(state, vehicle_id, event_timestamp).await;
     }
 
     if let Some(trip) = trip::nearest(trip_id, event_timestamp).await?
         && !trip.has_error()
     {
-        return save_trip(state, vehicle_id, event_timestamp, trip).await;
+        save_trip(state, vehicle_id, event_timestamp, trip).await?;
+        return record_applied(state, vehicle_id, event_timestamp).await;
     }
 
     state.remove(&sign_on_key).await?;
     state.remove(&trip_key).await?;
     state.remove(&serial_timestamp_key).await?;
 
+    Ok(())
+}
+
+async fn record_applied(state: &Bucket, vehicle_id: &str, timestamp: i64) -> Result<()> {
+    state
+        .set_json(&state_keys::serial_timestamp(vehicle_id), &timestamp, Some(TTL_SERIAL_TIMESTAMP))
+        .await?;
     Ok(())
 }
 

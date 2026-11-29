@@ -11,7 +11,7 @@ use serde::Deserialize;
 use thiserror::Error;
 
 use crate::motion::{EventType, MessageData, MotionEvent, RemoteData};
-use crate::pulse::TrainUpdate;
+use crate::pulse::{Freshness, TrainUpdate};
 use crate::stops;
 
 /// The settings the Pulse handler reads.
@@ -36,7 +36,7 @@ fn decode_xml(delivery: &Delivery) -> Result<PulseMessage> {
 /// This type covers the train update consumed from messaging.
 #[derive(Error, Debug)]
 pub enum PulseMessageError {
-    /// The message timestamp is invalid (too old or future-dated).
+    /// The event time is more than 30 seconds ahead, or is not a valid local time.
     #[error("{0}")]
     BadTime(String),
 
@@ -108,7 +108,10 @@ const PUBLISH_REPEATS: usize = 2;
 pub(crate) async fn pulse(input: PulseMessage) -> Result<()> {
     // validate message
     let update = input.train_update;
-    update.validate()?;
+    if update.validate()? == Freshness::Late {
+        tracing::info!(monotonic_counter.stale_update = 1);
+        return Ok(());
+    }
 
     // convert to Motion events
     let events = update.into_events().await?;

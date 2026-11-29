@@ -283,16 +283,9 @@ pub fn delivery_error_matches(expected: &omnia_sdk::Error, error: &HandleError) 
 }
 
 fn delay_seconds(text: &str) -> Option<i64> {
-    for prefix in ["outdated by ", "too early by "] {
-        let Some(rest) = text.split_once(prefix).map(|(_, rest)| rest) else {
-            continue;
-        };
-        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-        if let Ok(secs) = digits.parse() {
-            return Some(secs);
-        }
-    }
-    None
+    let rest = text.split_once("too early by ").map(|(_, rest)| rest)?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
 }
 
 /// Re-anchor the first change's actual time in `xml` to `delay` seconds before now.

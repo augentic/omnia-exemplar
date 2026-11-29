@@ -7,7 +7,7 @@
 //! | --- | --- |
 //! | `motionGtfs.trip.vehicle.{vehicle_id}` | the vehicle's current [`TripInstance`](crate::trip::TripInstance) |
 //! | `motionGtfs.vehicle.signOn.{vehicle_id}` | the Unix timestamp of the vehicle's sign-on |
-//! | `motionGtfs.serialTimestamp.{vehicle_id}` | the newest serial data timestamp seen for the vehicle |
+//! | `motionGtfs.serialTimestamp.{vehicle_id}` | the newest sign-on time applied for the vehicle |
 //! | `motionGtfs.occupancyStatus.{vehicle_id}.{trip_id}.{start_date}.{start_time}` | the GTFS-realtime occupancy status, keyed on the start time without its colons |
 //!
 //! A vehicle id from a request becomes a segment only when [`is_portable`]

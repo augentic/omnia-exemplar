@@ -19,7 +19,8 @@ expected error.
 
 - `tests/static.rs` — hand-authored scenarios exercising the stops-table
   cache (fetch, hit, and refetch after corruption), the arrival location,
-  unmapped stations, missing vehicles and stops, and validation failures.
+  unmapped stations, an update more than a minute old, missing vehicles and
+  stops, and validation failures.
 - `tests/replay.rs` — snapshot fixtures captured from a live system, replayed
   with the captured HTTP answers seeded into `omnia_test::host::MatchedHttp`
   (`tests/fixture/mod.rs` is the loader; each fixture names the exact request

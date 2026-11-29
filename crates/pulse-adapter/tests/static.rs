@@ -85,10 +85,14 @@ async fn no_arrival_or_departure() {
     expect_error("data/static/0008.json").await;
 }
 
-// the change happened 61 seconds ago, past the 60-second window
+// an update 61 seconds old is past the minute window, so it is acknowledged
 #[tokio::test]
 async fn too_late() {
-    expect_error("data/static/0009.json").await;
+    let case = fixture::load("data/static/0009.json").await;
+
+    case.run().await.expect("should process");
+
+    assert!(case.events().is_empty());
 }
 
 // the change is 32 seconds in the future, past the 30-second window

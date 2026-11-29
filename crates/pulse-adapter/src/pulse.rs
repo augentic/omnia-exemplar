@@ -80,13 +80,16 @@ impl TrainUpdate {
 
     /// Validate the message.
     ///
+    /// An update more than a minute old is [`Freshness::Late`].
+    ///
     /// # Errors
     ///
-    /// Will return one of the following errors:
-    ///  - `PulseMessageError::NoUpdate` if there are no changes or the arrival or
-    ///    departure time is -ve or 0
-    ///  - `PulseMessageError::BadTime` if the message is too old or from the future
-    pub fn validate(&self) -> Result<()> {
+    /// Returns [`PulseMessageError::NoUpdate`] when there are no changes, or
+    /// the arrival or departure time is negative or zero.
+    ///
+    /// Returns [`PulseMessageError::BadTime`] when the event time is more than
+    /// 30 seconds ahead, or is not a valid local time.
+    pub fn validate(&self) -> Result<Freshness> {
         if self.changes.is_empty() {
             return Err(PulseMessageError::NoUpdate("contains no updates".to_string()).into());
         }
@@ -125,9 +128,7 @@ impl TrainUpdate {
         tracing::info!(gauge.pulse_delay = delay_secs);
 
         if delay_secs > MAX_DELAY_SECS {
-            return Err(
-                PulseMessageError::BadTime(format!("outdated by {delay_secs} seconds")).into()
-            );
+            return Ok(Freshness::Late);
         }
         if delay_secs < MIN_DELAY_SECS {
             return Err(PulseMessageError::BadTime(format!(
@@ -137,8 +138,18 @@ impl TrainUpdate {
             .into());
         }
 
-        Ok(())
+        Ok(Freshness::Current)
     }
+}
+
+/// Where a train update's event time sits relative to the freshness window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Freshness {
+    /// The event time falls inside the freshness window.
+    Current,
+
+    /// The event time is more than a minute behind the clock.
+    Late,
 }
 
 fn pulse_date<'de, D>(deserializer: D) -> anyhow::Result<Date, D::Error>
