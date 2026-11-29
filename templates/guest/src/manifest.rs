@@ -60,10 +60,12 @@ pub fn insert_after(text: &str, anchor: &str, line: &str) -> Option<String> {
 ///
 /// The manifest is the one listed file whose fixed text matters beyond the
 /// list: the pins under `[workspace.dependencies]`, the lints, the `host`
-/// feature, and the target tables. A line that is neither the template's
-/// nor a stem's `<stem> = { path = "crates/<dir>" }` entry is drift; a
-/// stem's entry is kept wherever it stands and put back after
-/// [`CRATE_LIST_ANCHOR`].
+/// feature, and the target tables. A line that is neither the template's,
+/// nor a stem's `<stem> = { path = "crates/<dir>" }` entry, nor the
+/// `[workspace.package]` version, is drift. A stem's entry is kept wherever
+/// it stands and put back after [`CRATE_LIST_ANCHOR`]. The version line is
+/// kept the same way and put back where the template spells it. A manifest
+/// with no version line still drifts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Manifest {
     path: PathBuf,
@@ -81,9 +83,11 @@ impl Manifest {
         }
     }
 
-    /// Returns how the manifest differs from the template outside its stem list.
+    /// Returns how the manifest differs from the template outside its stem list
+    /// and its `[workspace.package]` version line.
     ///
-    /// A manifest the tree lacks differs in every line.
+    /// A manifest the tree lacks differs in every line. One with no version
+    /// line differs in that line.
     ///
     /// # Errors
     ///
@@ -94,12 +98,15 @@ impl Manifest {
         Ok(self.split()?.drift)
     }
 
-    /// Puts every line outside the stem list back as the template spells it.
+    /// Puts every line outside the stem list and the version line back as the
+    /// template spells it.
     ///
     /// The list's entries are kept after [`CRATE_LIST_ANCHOR`], in the
-    /// order the tree held them, and what [`drift`](Self::drift) would have
-    /// found is returned. A manifest that stands is not written; one that
-    /// differs is written whole or left as it stood.
+    /// order the tree held them. The `[workspace.package]` version line is
+    /// kept and written where the template spells it. What
+    /// [`drift`](Self::drift) would have found is returned. A manifest that
+    /// stands is not written; one that differs is written whole or left as
+    /// it stood.
     ///
     /// # Errors
     ///
@@ -135,25 +142,36 @@ impl Manifest {
 #[derive(Default)]
 struct Split {
     crates: Vec<String>,
+    version: Option<String>,
     drift: Drift,
 }
 
 impl Split {
-    // A held line shaped as `<stem> = { path = "crates/<dir>" }`, and not a
-    // line of the template, is the stem list's, once; the rest, a second
-    // copy of an entry included, is diffed against the template.
+    // The first `version = "<semver>"` line is the guest's and is kept the
+    // way a stem entry is. A stem entry, shaped
+    // `<stem> = { path = "crates/<dir>" }` and not a line of the template, is
+    // kept once. The rest, a second copy of either included, is diffed
+    // against the template. The template's version line is set aside when
+    // the tree has one, so a tree with none still differs in that line.
     fn of(held: &str) -> Self {
         let own = |line: &str| ROOT_MANIFEST.lines().any(|own| own == line);
         let mut split = Self::default();
         let mut rest = Vec::new();
         for line in held.lines() {
-            if !own(line) && is_entry(line) && !split.crates.iter().any(|held| held == line) {
+            if split.version.is_none() && is_version(line) {
+                split.version = Some(line.to_owned());
+            } else if !own(line) && is_entry(line) && !split.crates.iter().any(|held| held == line)
+            {
                 split.crates.push(line.to_owned());
             } else {
                 rest.push(line);
             }
         }
-        let template: Vec<&str> = ROOT_MANIFEST.lines().collect();
+        let template_version = package_version(ROOT_MANIFEST);
+        let template: Vec<&str> = ROOT_MANIFEST
+            .lines()
+            .filter(|line| split.version.is_none() || Some(*line) != template_version)
+            .collect();
         if let Some(drifted) = Drifted::lines(Manifest::PATH, &template, &rest) {
             split.drift.push(drifted);
         }
@@ -161,9 +179,14 @@ impl Split {
     }
 
     fn render(&self) -> String {
+        let template_version = package_version(ROOT_MANIFEST);
         let mut text = String::new();
         for line in ROOT_MANIFEST.lines() {
-            text.push_str(line);
+            if Some(line) == template_version {
+                text.push_str(self.version.as_deref().unwrap_or(line));
+            } else {
+                text.push_str(line);
+            }
             text.push('\n');
             if line == CRATE_LIST_ANCHOR {
                 for entry in &self.crates {
@@ -174,6 +197,21 @@ impl Split {
         }
         text
     }
+}
+
+// A `[workspace.package]` version assignment, `version = "<semver>"`.
+// `version.workspace = true` names another key, and a dependency's `version`
+// sits inside its table.
+fn is_version(line: &str) -> bool {
+    let Some((key, value)) = line.split_once('=') else {
+        return false;
+    };
+    let value = value.trim();
+    key.trim() == "version" && value.starts_with('"') && value.ends_with('"')
+}
+
+fn package_version(manifest: &str) -> Option<&str> {
+    manifest.lines().find(|line| is_version(line))
 }
 
 fn is_entry(line: &str) -> bool {

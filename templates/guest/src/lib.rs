@@ -10,12 +10,15 @@
 //! `templates/guest/core/`, which the project evolves.
 //!
 //! A tree is scaffolded with [`scaffold`] and held with [`drift`] and [`restore`]:
-//! every [`Static`](Role::Static) file byte for byte, while a
-//! [`Listed`](Role::Listed) file, which holds a list a slice appends its
-//! lines to after the anchor the crate names for it, is left to its
-//! consumer. The root `Cargo.toml` is the one listed file held outside its
-//! list, through [`Manifest`], since the text around it is the pins
-//! every crate of the tree resolves under.
+//! every [`Static`](Role::Static) file byte for byte. A
+//! [`Listed`](Role::Listed) file holds a list a slice appends its lines to
+//! after the anchor the crate names for it, and is left to its consumer. An
+//! [`Owned`](Role::Owned) file is laid once and then left to the guest: the
+//! hold never reads it. The root `Cargo.toml` is the one listed file held
+//! outside its list, through [`Manifest`], since the text around it is the
+//! pins every crate of the tree resolves under. The manifest's
+//! `[workspace.package]` version line is the guest's, kept wherever it
+//! stands and written back where the template spells it.
 //!
 //! The crate is consumed from a checkout of this repository, pinned to a
 //! commit, and is never packaged: an exact body is read from two

@@ -24,6 +24,6 @@ url = "https://raw.githubusercontent.com/zcash/rust-ecosystem/main/supply-chain/
 # [policy.<crate-name>] and [[exemptions.<crate-name>]] entries are
 # workspace-specific. They are populated by running:
 #
-#   cargo vet regenerate exemptions
+#   mise run vet-regen
 #
-# after workspace dependencies are finalized.
+# once workspace dependencies resolve, and again after they change.

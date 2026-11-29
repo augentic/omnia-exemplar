@@ -9,6 +9,7 @@ Unreleased
 ### Fixed
 
 - `gtfs-adapter` applies a sign-on retried after a failed lookup, where it rejected it as outdated.
+- A guest started from the template gets a `RELEASES.md` and a `supply-chain/imports.lock`. It owns its supply-chain files, release notes and version, and no longer allows Augentic's private crate feed. A guest started earlier adds the two files once and runs `mise run vet-regen`.
 
 ---
 
