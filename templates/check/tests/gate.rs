@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{env, fs, process};
 
-use omnia_template::ENTRIES;
+use omnia_template::{CONTRACT_VERSION, ENTRIES};
 
 const SEED_MANIFEST: &str = "templates/guest/core/Cargo.toml";
 
@@ -16,6 +16,42 @@ fn contract() {
     let root = template_check::repo_root();
     let failures = template_check::run(&root).expect("contract inputs readable");
     assert!(failures.is_empty(), "template contract violated:\n{}", failures.join("\n"));
+}
+
+// The compiled table is this repository's, so the digest the check names is
+// the one the manifest records before the edit.
+#[test]
+fn stale_contract() {
+    let manifest_path = "templates/guest/manifest.yaml";
+    let recorded = Replica::of_repo().read(manifest_path);
+    let digest = recorded
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("contract-digest:"))
+        .expect("contract-digest")
+        .trim()
+        .trim_matches('"');
+
+    let replica = Replica::of_repo();
+    replica.write(manifest_path, &recorded.replace(digest, "0000000000000000"));
+    let failures = template_check::run(replica.root()).expect("contract inputs readable");
+    assert_eq!(
+        failures,
+        [format!(
+            "manifest: contract-digest `0000000000000000` is not `{digest}`, the digest of the \
+             crate's files at contract version {CONTRACT_VERSION}"
+        )]
+    );
+
+    let replica = Replica::of_repo();
+    replica
+        .write(manifest_path, &recorded.replace("contract-version: 1\n", "contract-version: 9\n"));
+    let failures = template_check::run(replica.root()).expect("contract inputs readable");
+    assert_eq!(
+        failures,
+        [format!(
+            "manifest: contract-version 9 is not the crate's contract version {CONTRACT_VERSION}"
+        )]
+    );
 }
 
 // The pin keeps the root's version, so the key alone retargets the crate.

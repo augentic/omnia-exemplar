@@ -4,13 +4,23 @@
   "title": "Omnia guest template manifest",
   "description": "Validates `templates/guest/manifest.yaml`: the single source of truth for the Omnia base-repo scaffold source-to-target mappings, owned by omnia-exemplar. The `omnia-template` crate beside it embeds the same map for the Emery omnia target adapter to compile in, and the `template-check` gate holds the two equal.",
   "type": "object",
-  "required": ["schema-version", "assemblies"],
+  "required": ["schema-version", "contract-version", "contract-digest", "assemblies"],
   "additionalProperties": false,
   "properties": {
     "schema-version": {
       "type": "integer",
-      "const": 3,
-      "description": "Manifest schema version. Bump on breaking wire changes."
+      "const": 5,
+      "description": "Manifest schema version. Bump when the manifest's top-level keys change."
+    },
+    "contract-version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Guest template contract version, omnia_template::CONTRACT_VERSION. Raise only for a change that could break a guest started under the previous number."
+    },
+    "contract-digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "Fingerprint of the crate's template files. The template check names the value to record when it no longer matches."
     },
     "assemblies": {
       "type": "object",

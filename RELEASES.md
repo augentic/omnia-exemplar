@@ -2,6 +2,12 @@
 
 Unreleased
 
+### Added
+
+- `omnia_template::CONTRACT_VERSION`, at contract version 1.
+- A consumer takes the template at a release tag.
+- A guest started before contract version 1 takes the template's static files and root `Cargo.toml`. It then drops the capability type from `router` and every handler, and `router`'s argument, calling the SDK's module for each capability instead. It adds `RELEASES.md` and `supply-chain/imports.lock` once, and runs `mise run vet-regen`.
+
 ### Changed
 
 - `pulse-adapter` acknowledges and counts an update more than a minute old, and `gtfs-adapter` a sign-on already applied or superseded, where each rejected them as bad requests.

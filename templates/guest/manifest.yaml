@@ -16,7 +16,14 @@
 #           body lives under `templates/guest/core/` at the target's own
 #           path, is syntax-checked, and is never diffed against the root.
 
-schema-version: 4
+schema-version: 5
+
+# `contract-version` is `omnia_template::CONTRACT_VERSION`. Raise it only
+# for a change that could break a guest started under the previous number.
+# `contract-digest` fingerprints the crate's files; the template check
+# names the value to record when it no longer matches.
+contract-version: 1
+contract-digest: "e80d568989f9cbae"
 
 assemblies:
   core:

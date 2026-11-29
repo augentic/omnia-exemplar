@@ -4,7 +4,7 @@ The base-repo tooling contract every Omnia guest workspace starts from.
 The Emery omnia target adapter compiles it in as the `omnia-template`
 crate this directory is: `ENTRIES` (`src/entries.rs`) is the manifest's
 entries as Rust, each body embedded through `include_str!`, depended on
-at a pinned commit of this repository and scaffolded into a fresh working
+at a release tag of this repository and scaffolded into a fresh working
 copy, fill-only, before the first slice builds. Nothing here is copied
 into the adapter by hand — the crate is the single physical source, and
 the gate below holds its table to the manifest entry for entry. What the
@@ -124,8 +124,21 @@ Authoring rules:
   target's path, and the matching `seed!` row. The gate refuses a
   manifest entry without its row, a row without its entry, and a body
   under `core/` without either.
-- A merge to `main` is a release act: the omnia adapter takes it by moving
-  the commit it pins the crate at.
-- `template-check` pins an exact `schema-version` for this manifest. The
-  adapter reads the crate rather than the manifest, so a bump here lands
-  with the table change it describes and reaches a consumer with its pin.
+- The contract version is `omnia_template::CONTRACT_VERSION`. Raise it
+  only for a change that could break a guest started under the previous
+  number. Each raise adds a release note saying what that guest must
+  change.
+- `contract-digest` fingerprints each template file's path, kind and
+  content. `template-check` fails when the digest, or `contract-version`,
+  no longer matches the crate. A pull request that changes a template
+  file records the new digest, and its review judges whether the number
+  moves too.
+
+## Upgrading a generated guest
+
+To move a guest to a template with a higher contract version, read the
+release notes for each number crossed, change the guest's own files as
+those notes say, and then move the pin to the release tag.
+
+A guest started before contract version 1 follows the release note for
+that version.
