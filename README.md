@@ -497,17 +497,16 @@ cargo run -p template-check   # schema, path safety, seed pins and patches, clip
 ```
 
 `exact` entries reference their repository-root file in place
-(`source == target`), so a green root vouches for the
-scaffold with no diff to maintain. The seeds give a new service the shape
+(`source == target`). The seeds give a new service the shape
 above — the root package as the component composing every stem's
 handlers, `rlib` alongside `cdylib`, the two native rungs, a `common`
 crate for the topic table every stem shares, and the local host behind
-the `host` feature — and the suite's
-scaffold test renders the manifest and lints, tests, and builds the
-result against the same published omnia the exemplar uses. To move to a
-new omnia release, bump every `omnia-*` line in `[workspace.dependencies]`
-together, re-resolve `Cargo.lock`, and bump the seed's pins, which the gate
-holds equal to the workspace's.
+the `host` feature. The suite's scaffold test renders the manifest and
+lints, tests, and builds the result against the same published omnia the
+exemplar uses. A new guest runs `mise run vet-regen` once its dependencies
+resolve. To move to a new omnia release, bump every `omnia-*` line in
+`[workspace.dependencies]` together, re-resolve `Cargo.lock`, and bump the
+seed's pins, which the gate holds equal to the workspace's.
 
 ## Development
 

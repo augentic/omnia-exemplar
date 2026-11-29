@@ -42,7 +42,8 @@ pub fn scaffold(root: &Path) -> Result<Vec<&'static str>, Error> {
 /// Returns how the tree at `root` differs from the template in its static files.
 ///
 /// Every entry of [`Role::Static`] is held byte for byte, a file the tree
-/// lacks among them; a [`Role::Listed`] entry is not read.
+/// lacks among them. An entry of [`Role::Listed`] or [`Role::Owned`] is not
+/// read.
 ///
 /// # Errors
 ///
@@ -60,9 +61,10 @@ pub fn drift(root: &Path) -> Result<Drift, Error> {
 /// Puts every static file of the tree at `root` back as the template spells it.
 ///
 /// What [`drift`] would have found is written over and returned, a file
-/// the tree lacks written among them. Every file is read before any is
-/// written, so a path the hold refuses leaves the tree as it was, and each
-/// file is put back whole or left as it stood.
+/// the tree lacks written among them. An owned or listed file is left as
+/// the tree holds it. Every file is read before any is written, so a path
+/// the hold refuses leaves the tree as it was, and each file is put back
+/// whole or left as it stood.
 ///
 /// # Errors
 ///

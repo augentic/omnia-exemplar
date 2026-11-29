@@ -111,6 +111,74 @@ fn edited_tree() {
     assert!(drift(tree.root()).expect("the drift after").is_empty(), "the tree stands again");
 }
 
+// cargo-vet rewrites these when it records exemptions, imports, or the
+// guest's own audits.
+#[test]
+fn vet_regen() {
+    let tree = Scratch::new();
+    scaffold(tree.root()).expect("the scaffold");
+    assert_eq!(
+        tree.read("supply-chain/imports.lock").as_deref(),
+        Some(body("supply-chain/imports.lock")),
+        "the import lock is laid"
+    );
+
+    let config = "[[exemptions.serde]]\nversion = \"1.0.0\"\ncriteria = \"safe-to-deploy\"\n";
+    let audits = "[[audits.serde]]\nversion = \"1.0.0\"\ncriteria = \"safe-to-deploy\"\n";
+    let imports = "# cargo-vet imports lock\n\n[audits.bytecode-alliance]\n";
+    tree.write("supply-chain/config.toml", config);
+    tree.write("supply-chain/audits.toml", audits);
+    tree.write("supply-chain/imports.lock", imports);
+
+    let found = drift(tree.root()).expect("the drift");
+    assert!(
+        found.files().iter().all(|drifted| !drifted.path.starts_with("supply-chain/")),
+        "an owned supply-chain file is not reported: {found}"
+    );
+
+    restore(tree.root()).expect("the restore");
+    assert_eq!(tree.read("supply-chain/config.toml").as_deref(), Some(config));
+    assert_eq!(tree.read("supply-chain/audits.toml").as_deref(), Some(audits));
+    assert_eq!(tree.read("supply-chain/imports.lock").as_deref(), Some(imports));
+}
+
+// Create Release rewrites the heading and adds the cut branch's notes under
+// the archive marker.
+#[test]
+fn release_cut() {
+    let tree = Scratch::new();
+    scaffold(tree.root()).expect("the scaffold");
+    assert_eq!(
+        tree.read("RELEASES.md").as_deref(),
+        Some(body("RELEASES.md")),
+        "the notes are laid"
+    );
+
+    let cut = "\
+## 0.2.0
+
+Unreleased
+
+---
+
+Release notes for previous releases can be found on the respective release
+branches of the repository.
+
+<!-- ARCHIVE_START -->
+* [0.1.x](https://github.com/example/guest/blob/release-0.1.0/RELEASES.md)
+";
+    tree.write("RELEASES.md", cut);
+
+    let found = drift(tree.root()).expect("the drift");
+    assert!(
+        found.files().iter().all(|drifted| drifted.path != "RELEASES.md"),
+        "the notes are not reported: {found}"
+    );
+
+    restore(tree.root()).expect("the restore");
+    assert_eq!(tree.read("RELEASES.md").as_deref(), Some(cut), "the cut notes stand");
+}
+
 #[test]
 fn ending_differs() {
     let tree = Scratch::new();

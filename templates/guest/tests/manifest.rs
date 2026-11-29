@@ -43,6 +43,23 @@ fn misplaced_entry() {
     assert!(manifest.drift().expect("the drift after").is_empty());
 }
 
+// Create Release's bump rewrites the workspace package version.
+#[test]
+fn bumped_version() {
+    let tree = Scratch::new();
+    let bumped = template().replace("version = \"0.1.0\"", "version = \"0.2.0\"");
+    assert_ne!(bumped, template(), "the template's version is replaced once");
+    tree.write(Manifest::PATH, &bumped);
+    let manifest = Manifest::new(tree.root());
+
+    let drift = manifest.drift().expect("the drift");
+    assert!(drift.is_empty(), "a bumped version is no drift: {drift}");
+
+    let restored = manifest.restore().expect("the restore");
+    assert!(restored.is_empty(), "a standing manifest is left: {restored}");
+    assert_eq!(tree.read(Manifest::PATH).as_deref(), Some(bumped.as_str()), "the bump is kept");
+}
+
 #[test]
 fn duplicate_entry() {
     let tree = Scratch::new();

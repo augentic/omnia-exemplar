@@ -38,9 +38,33 @@ fn rendered_scaffold() {
     template_check::scaffold(&root, &dest).expect("scaffold renders");
     fs::copy(root.join("Cargo.lock"), dest.join("Cargo.lock")).expect("lockfile seeded");
     checks(&dest, &target_dir);
+    release_notes(&dest);
 
     template_check::stem(&root, &dest).expect("the fixture stem is written");
     checks(&dest, &target_dir);
+}
+
+// The shape Create Release and Publish Release edit: the version under way,
+// then `Unreleased`, a rule, and the archive marker below it.
+fn release_notes(dest: &Path) {
+    let cargo = fs::read_to_string(dest.join("Cargo.toml")).expect("the manifest");
+    let manifest: toml::Value = toml::from_str(&cargo).expect("the manifest parses");
+    let version = manifest
+        .get("workspace")
+        .and_then(|workspace| workspace.get("package"))
+        .and_then(|package| package.get("version"))
+        .and_then(toml::Value::as_str)
+        .expect("the version under way");
+    let notes = fs::read_to_string(dest.join("RELEASES.md")).expect("the notes");
+    let lines: Vec<&str> = notes.lines().collect();
+    let heading = format!("## {version}");
+    assert_eq!(lines.first().copied(), Some(heading.as_str()));
+    let unreleased = lines.iter().position(|line| *line == "Unreleased").expect("`Unreleased`");
+    let rule = lines.iter().position(|line| *line == "---").expect("the rule");
+    let marker =
+        lines.iter().position(|line| *line == "<!-- ARCHIVE_START -->").expect("the marker");
+    assert!(unreleased > 0 && unreleased < rule, "Unreleased follows, and the rule ends the notes");
+    assert!(marker > rule, "the archive marker sits below the rule");
 }
 
 fn checks(dest: &Path, target_dir: &Path) {

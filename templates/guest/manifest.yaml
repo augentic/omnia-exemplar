@@ -55,6 +55,9 @@ assemblies:
       - source: templates/guest/core/deny.toml
         target: deny.toml
         proof: seed
+      - source: templates/guest/core/RELEASES.md
+        target: RELEASES.md
+        proof: seed
       - source: rust-toolchain.toml
         target: rust-toolchain.toml
         proof: exact
@@ -81,6 +84,9 @@ assemblies:
         proof: seed
       - source: templates/guest/core/supply-chain/audits.toml
         target: supply-chain/audits.toml
+        proof: seed
+      - source: templates/guest/core/supply-chain/imports.lock
+        target: supply-chain/imports.lock
         proof: seed
       - source: .github/dependabot.yml
         target: .github/dependabot.yml

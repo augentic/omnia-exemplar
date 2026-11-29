@@ -22,6 +22,12 @@ pub enum Role {
     /// fixed. The file is never held whole; the root `Cargo.toml` alone is
     /// held outside its lists, by [`Manifest`](crate::Manifest).
     Listed,
+    /// Laid once and then left to the guest.
+    ///
+    /// [`scaffold`](crate::scaffold) writes the file when the tree lacks it.
+    /// [`drift`](crate::drift) and [`restore`](crate::restore) never read it,
+    /// and the file holds no list.
+    Owned,
 }
 
 /// The opening delimiter of the `Handlers` list in `src/lib.rs` and each stem's `src/lib.rs`.
@@ -114,6 +120,7 @@ pub static ENTRIES: &[Entry] = &[
         role: Role::Listed,
     },
     exact!("Makefile", Role::Static),
+    seed!("RELEASES.md", Role::Owned),
     seed!("clippy.toml", Role::Static),
     exact!("crates/common/Cargo.toml", Role::Static),
     exact!("crates/common/src/lib.rs", Role::Static),
@@ -125,8 +132,9 @@ pub static ENTRIES: &[Entry] = &[
     exact!("rustfmt.toml", Role::Static),
     seed!("src/lib.rs", Role::Listed),
     exact!("supply-chain/README.md", Role::Static),
-    seed!("supply-chain/audits.toml", Role::Static),
-    seed!("supply-chain/config.toml", Role::Static),
+    seed!("supply-chain/audits.toml", Role::Owned),
+    seed!("supply-chain/config.toml", Role::Owned),
+    seed!("supply-chain/imports.lock", Role::Owned),
     exact!("taplo.toml", Role::Static),
     exact!("tests/messaging.rs", Role::Static),
     exact!("tests/routes.rs", Role::Static),
