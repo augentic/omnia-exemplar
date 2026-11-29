@@ -203,14 +203,25 @@ async fn serial_data_sign_on() {
         Some(signed_on.as_second().to_string().into_bytes())
     );
 
-    // redelivery
-    let error = adapter
+    // redelivery of the same sign-on is already applied
+    adapter
         .deliver(topic::PULSE_TO_MOTION, message)
         .await
-        .expect_err("should reject outdated message");
-    assert!(
-        matches!(&error, HandleError::Rejected(reason) if reason.contains("outdated")),
-        "{error}"
+        .expect("should acknowledge a repeated sign-on");
+
+    // an older sign-on for another trip is superseded
+    let older = serial_data("EM580", "TRIP-2", signed_on - SignedDuration::from_secs(60));
+    adapter
+        .deliver(topic::PULSE_TO_MOTION, older)
+        .await
+        .expect("should acknowledge a superseded sign-on");
+
+    let trip = adapter.backends.state("motionGtfs.trip.vehicle.EM580").await.expect("trip stored");
+    let trip: Value = serde_json::from_slice(&trip).expect("should parse trip");
+    assert_eq!(trip["tripId"], "TRIP-1");
+    assert_eq!(
+        adapter.backends.state("motionGtfs.serialTimestamp.EM580").await,
+        Some(signed_on.as_second().to_string().into_bytes())
     );
 
     // the future check is against the wall clock
@@ -225,8 +236,48 @@ async fn serial_data_sign_on() {
         "{error}"
     );
 
-    // neither rejection reaches Trip Management
+    // the repeated, superseded, and future-dated sign-ons add no lookup
     assert_eq!(adapter.http.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn serial_data_retry() {
+    // a fixed past instant after 04:00 keeps the lookup to one service date
+    let signed_on: Timestamp = "2025-11-20T12:00:00Z".parse().expect("timestamp");
+    let adapter = Adapter::new(MatchedHttp::default()).await;
+
+    // the vehicle is currently on a different trip, so the sign-on looks the new one up
+    let trip = serde_json::to_vec(&trip_instance("TRIP-0")).expect("serialize");
+    adapter.plant("motionGtfs.trip.vehicle.EM580", &trip).await;
+
+    // no lookup is scripted, so the request fails as a transport error
+    let message = serial_data("EM580", "TRIP-1", signed_on);
+    let error = adapter
+        .deliver(topic::PULSE_TO_MOTION, message.clone())
+        .await
+        .expect_err("lookup cannot reach Trip Management");
+    assert!(matches!(error, HandleError::Released { .. }), "{error}");
+
+    let stored = adapter.backends.state("motionGtfs.trip.vehicle.EM580").await.expect("trip");
+    let stored: Value = serde_json::from_slice(&stored).expect("should parse trip");
+    assert_eq!(stored["tripId"], "TRIP-0");
+
+    // clones share routes, so scripting this one answers the next delivery
+    let _scripted = adapter.http.clone().on_matching(
+        Method::POST,
+        trip_instances(),
+        trip_query("TRIP-1", "20251120"),
+        ok(json!([trip_instance("TRIP-1")]).to_string()),
+    );
+
+    adapter.deliver(topic::PULSE_TO_MOTION, message).await.expect("retry applies the sign-on");
+
+    let trip = adapter.backends.state("motionGtfs.trip.vehicle.EM580").await.expect("trip stored");
+    let trip: Value = serde_json::from_slice(&trip).expect("should parse trip");
+    assert_eq!(trip["tripId"], "TRIP-1");
+    let applied = Some(signed_on.as_second().to_string().into_bytes());
+    assert_eq!(adapter.backends.state("motionGtfs.vehicle.signOn.EM580").await, applied);
+    assert_eq!(adapter.backends.state("motionGtfs.serialTimestamp.EM580").await, applied);
 }
 
 #[tokio::test]

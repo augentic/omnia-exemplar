@@ -27,7 +27,8 @@ key catalog. A vehicle id that is not a portable key segment is refused with
   `omnia_test::host` backends. `tests/support/` seeds the configuration and
   state, and declares the exact upstream URLs each test seeds on
   `MatchedHttp`. The scenarios cover vehicle positions, dead reckoning,
-  sign-on, tag filtering, occupancy status, and vehicle info.
+  repeated, superseded and retried sign-ons, tag filtering, occupancy
+  status, and vehicle info.
 - `tests/god_mode.rs` — the feature-gated override: refused when disabled,
   and, when enabled, applied to the next sign-on (run with
   `--features god-mode`).

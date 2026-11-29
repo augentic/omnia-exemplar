@@ -264,6 +264,26 @@ that is not portable is refused with a `400` (`gtfs_adapter::vehicle_info`,
 the feeds' identifiers unchecked, so a store that holds only portable keys
 may refuse one with `invalid`.
 
+## Delivery semantics
+
+A message can arrive late, or more than once, after a restart, a redeploy,
+or a released failure. Backends deliver each message at least once.
+
+The SDK rejects a handler's bad request or conflict, which the backend
+drops, and releases any other error for another delivery.
+
+A handler acknowledges and counts a message that is late, already applied,
+or superseded, and rejects only one that is malformed or dated in the
+future. It stores its record of what it applied only once the work
+succeeds, so a retry after a failure runs in full.
+
+`pulse-adapter`'s freshness window and `gtfs-adapter`'s sign-on handling
+are the examples. An update more than a minute old is acknowledged, and
+one dated more than 30 seconds ahead is rejected. A sign-on whose time
+equals the newest applied is already applied, and an older one is
+superseded. Each is acknowledged. One dated more than 15 minutes ahead is
+rejected. The applied time is stored only after the sign-on is handled.
+
 ## Copy this, not that
 
 Patterns worth copying into new services:
@@ -273,6 +293,10 @@ Patterns worth copying into new services:
   its paths and topics in `handlers()`, with the guest as a thin composing
   layer at the **workspace root** (`src/lib.rs`), one line per crate in
   `router`.
+- Acknowledge and count a message that is late, already applied, or
+  superseded, and reject only one that is malformed or dated in the
+  future. Store the record of what was applied only once the work succeeds
+  ([Delivery semantics](#delivery-semantics)).
 - One topic table (`common::topic`) a producer and its consumer both
   name, so they agree by construction.
 - Per-part configuration as one `#[derive(Settings)]` struct, loaded at
@@ -383,10 +407,10 @@ the run. There is no hand-written mock anywhere in the workspace.
   through the component
 - `crates/gtfs-adapter/tests` — `MatchedHttp` seeded with the exact
   upstream URLs (`tests/support/`, which also seeds configuration and
-  state), covering motion, dead reckoning, sign-on, outdated/future
-  timestamp rejection, filtering, occupancy, the non-portable vehicle id's
-  `400`, and (feature-gated) god-mode, whose guest `build.rs` builds with
-  the feature
+  state), covering motion, dead reckoning, repeated, superseded and retried
+  sign-ons, future-dated rejection, filtering, occupancy, the non-portable
+  vehicle id's `400`, and (feature-gated) god-mode, whose guest `build.rs`
+  builds with the feature
 - `crates/pulse-adapter/tests` — static fixtures plus replay sessions
   captured from a live system (`data/replay`, `data/static`), loaded by
   `tests/fixture/` onto `MatchedHttp`

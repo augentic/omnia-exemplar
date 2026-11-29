@@ -17,7 +17,7 @@ pub(crate) fn handlers() -> Handlers {
 /// Errors raised while validating an inbound Motion message.
 #[derive(Error, Debug)]
 pub enum MotionError {
-    /// The message timestamp is invalid (too old or future-dated).
+    /// The sign-on is dated more than 15 minutes ahead.
     #[error("{0}")]
     BadTime(String),
 }
