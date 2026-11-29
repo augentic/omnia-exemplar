@@ -6,7 +6,8 @@
 //! templates, holds `crates/clippy.toml` and
 //! `templates/guest/core/clippy.toml` to the same disallowed path sets, and
 //! holds the `omnia-template` crate's table to the manifest entry for
-//! entry, each embedded body the bytes of its source.
+//! entry, each embedded body the bytes of its source, and the manifest's
+//! contract version and digest to the crate.
 //!
 //! The gate runs inside the standard test suite (`mise run test` /
 //! `mise run ci`) via `tests/gate.rs`, and stand-alone through
@@ -17,10 +18,13 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use omnia_template::{CRATE_LIST_ANCHOR, ENTRIES, HANDLER_LIST_ANCHOR, insert_after};
+use omnia_template::{
+    CONTRACT_VERSION, CRATE_LIST_ANCHOR, ENTRIES, HANDLER_LIST_ANCHOR, insert_after,
+};
 use serde::Deserialize;
 
 const MANIFEST: &str = "templates/guest/manifest.yaml";
+const SCHEMA_VERSION: u32 = 5;
 const SUBTREE: &str = "templates/guest";
 const STEM: &str = "templates/check/fixtures/stem";
 const CRATES_CLIPPY: &str = "crates/clippy.toml";
@@ -43,6 +47,8 @@ const STEM_LINES: &[(&str, &str, &str)] = &[
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 struct Manifest {
     schema_version: u32,
+    contract_version: u32,
+    contract_digest: String,
     assemblies: Assemblies,
 }
 
@@ -113,9 +119,9 @@ pub fn run(root: &Path) -> Result<Vec<String>, String> {
     let mut failures = Vec::new();
 
     let manifest: Manifest = parse_yaml(&root.join(MANIFEST))?;
-    if manifest.schema_version != 4 {
+    if manifest.schema_version != SCHEMA_VERSION {
         failures.push(format!(
-            "manifest: unsupported schema-version {} (expected 4)",
+            "manifest: unsupported schema-version {} (expected {SCHEMA_VERSION})",
             manifest.schema_version
         ));
     }
@@ -131,6 +137,7 @@ pub fn run(root: &Path) -> Result<Vec<String>, String> {
     check_entries(root, &subtree, &manifest, &mut failures);
     check_orphans(root, &subtree, &manifest, &mut failures)?;
     check_crate(root, &manifest, &mut failures);
+    check_contract(&manifest, &mut failures);
     check_clippy(root, &mut failures);
 
     Ok(failures)
@@ -174,6 +181,76 @@ fn check_crate(root: &Path, manifest: &Manifest, failures: &mut Vec<String>) {
                 entry.source, entry.path
             ));
         }
+    }
+}
+
+fn check_contract(manifest: &Manifest, failures: &mut Vec<String>) {
+    if manifest.contract_version != CONTRACT_VERSION {
+        failures.push(format!(
+            "manifest: contract-version {} is not the crate's contract version {CONTRACT_VERSION}",
+            manifest.contract_version
+        ));
+    }
+    let digest = contract_digest();
+    if manifest.contract_digest != digest {
+        failures.push(format!(
+            "manifest: contract-digest `{}` is not `{digest}`, the digest of the crate's files \
+             at contract version {CONTRACT_VERSION}",
+            manifest.contract_digest
+        ));
+    }
+}
+
+// FNV-1a 64 over each entry, then the two anchors. A length prefix keeps one
+// field from running into the next, and this hasher does not move between
+// Rust releases.
+fn contract_digest() -> String {
+    let mut hash = Fingerprint::new();
+    for entry in ENTRIES {
+        hash.field(entry.path);
+        hash.field(Proof::from(entry.proof).name());
+        hash.field(role_name(entry.role));
+        hash.field(entry.body);
+    }
+    hash.field(HANDLER_LIST_ANCHOR);
+    hash.field(CRATE_LIST_ANCHOR);
+    hash.hex()
+}
+
+const fn role_name(role: omnia_template::Role) -> &'static str {
+    match role {
+        omnia_template::Role::Static => "static",
+        omnia_template::Role::Listed => "listed",
+        omnia_template::Role::Owned => "owned",
+    }
+}
+
+struct Fingerprint(u64);
+
+impl Fingerprint {
+    const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+
+    const fn new() -> Self {
+        Self(Self::OFFSET)
+    }
+
+    fn field(&mut self, text: &str) {
+        let len = u64::try_from(text.len()).expect("a contract field longer than u64::MAX");
+        self.write(&len.to_le_bytes());
+        self.write(text.as_bytes());
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for byte in bytes {
+            self.0 ^= u64::from(*byte);
+            self.0 = self.0.wrapping_mul(Self::PRIME);
+        }
+    }
+
+    fn hex(self) -> String {
+        let hash = self.0;
+        format!("{hash:016x}")
     }
 }
 

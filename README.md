@@ -475,25 +475,24 @@ maps repository files to consumer scaffold targets, and the
 embeds the same map as Rust, every body compiled in
 ([contract and authoring rules](templates/guest/README.md)).
 
-The Emery omnia target adapter depends on the crate at a pinned commit of
+The Emery omnia target adapter depends on the crate at a release tag of
 this repository and scaffolds the template from it at build time: `exact`
 manifest entries are the repository-root files themselves, read in place
 through `include_str!`, and seed baselines live under
 `templates/guest/core/`. There is no hand-vendored copy anywhere.
-**Merges to `main` are therefore release acts**: the CI gate (including
-the template contract check below) is required on merge, not advisory,
-because every commit a consumer may pin must be a green one.
 
-The gate pins an exact `schema-version` for
-`templates/guest/manifest.yaml`; the adapter reads the crate, so a bump
-here lands with the table change it describes and reaches a consumer with
-its pin.
+The contract version is `omnia_template::CONTRACT_VERSION`. It goes up
+only for a change that could break a guest started under the previous
+number, and each raise adds a release note saying what that guest must
+change. The manifest's `contract-digest` fingerprints each file's path,
+kind and content. The template check fails when either no longer matches
+the crate.
 
 The contract is enforced by the `template-check` gate, which runs
 inside the standard test suite and stand-alone:
 
 ```shell
-cargo run -p template-check   # schema, path safety, seed pins and patches, clippy parity, the crate's table
+cargo run -p template-check   # schema, path safety, seed pins and patches, clippy parity, the crate's table, the contract digest
 ```
 
 `exact` entries reference their repository-root file in place

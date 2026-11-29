@@ -86,6 +86,12 @@ macro_rules! seed {
     };
 }
 
+/// Version of the guest template contract.
+///
+/// Only a change that could break a guest started under the previous
+/// number raises it.
+pub const CONTRACT_VERSION: u32 = 1;
+
 /// Every entry of `templates/guest/manifest.yaml`, sorted by path.
 ///
 /// The `template-check` gate holds this table to the manifest, entry for

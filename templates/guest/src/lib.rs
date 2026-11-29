@@ -20,8 +20,8 @@
 //! `[workspace.package]` version line is the guest's, kept wherever it
 //! stands and written back where the template spells it.
 //!
-//! The crate is consumed from a checkout of this repository, pinned to a
-//! commit, and is never packaged: an exact body is read from two
+//! The crate is consumed from a checkout of this repository at a release
+//! tag, and is never packaged: an exact body is read from two
 //! directories above the package.
 
 mod entries;
@@ -29,7 +29,9 @@ mod hold;
 mod manifest;
 mod tree;
 
-pub use self::entries::{ENTRIES, Entry, HANDLER_LIST_ANCHOR, Proof, Role, entry};
+pub use self::entries::{
+    CONTRACT_VERSION, ENTRIES, Entry, HANDLER_LIST_ANCHOR, Proof, Role, entry,
+};
 pub use self::hold::{Drift, Drifted, Error};
 pub use self::manifest::{CRATE_LIST_ANCHOR, Manifest, insert_after};
 pub use self::tree::{drift, restore, scaffold};
