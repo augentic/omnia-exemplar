@@ -14,6 +14,7 @@ Unreleased
 
 ### Fixed
 
+- The workspace and the guest template's root `Cargo.toml` take `serde_json` 1.0.157, past RUSTSEC-2026-0649 and RUSTSEC-2026-0650, and the latest `http` and `jiff`. The workspace also takes `serde-saphyr` 3.0 and the latest `toml`.
 - `gtfs-adapter` applies a sign-on retried after a failed lookup, where it rejected it as outdated.
 - A guest started from the template gets a `RELEASES.md` and a `supply-chain/imports.lock`. It owns its supply-chain files, release notes and version, and no longer allows Augentic's private crate feed. A guest started earlier adds the two files once and runs `mise run vet-regen`.
 
