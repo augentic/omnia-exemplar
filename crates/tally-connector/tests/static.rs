@@ -47,7 +47,7 @@ async fn devices() {
     assert!(sent.iter().all(|message| message.topic == topic::TALLY_APC));
     let keys: Vec<_> = sent
         .iter()
-        .map(|message| message.metadata.as_ref().and_then(|metadata| metadata.inner.get("key")))
+        .map(|message| message.metadata.as_ref().and_then(|metadata| metadata.get("key")))
         .map(|key| key.map(String::as_str))
         .collect();
     assert_eq!(keys, [Some("EM1210"), Some("undefined")]);

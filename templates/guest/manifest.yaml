@@ -23,7 +23,7 @@ schema-version: 5
 # `contract-digest` fingerprints the crate's files; the template check
 # names the value to record when it no longer matches.
 contract-version: 1
-contract-digest: "08102a3a3de96d60"
+contract-digest: "a36743d9b9d7242c"
 
 assemblies:
   core:

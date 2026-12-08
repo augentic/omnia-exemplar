@@ -52,7 +52,7 @@ pub async fn process(message: &MotionMessage) -> Result<Option<Location>> {
     let state = keyvalue::default().await?;
 
     if vehicle.is_train() {
-        let allocation = block_mgt::cached_allocation(&vehicle.id, timestamp).await?;
+        let allocation = block_mgt::allocation(&vehicle.id, timestamp).await?;
         allocate(&state, &vehicle, allocation, timestamp).await?;
     }
     let trip_inst = current_trip(&state, &vehicle.id, timestamp).await?;

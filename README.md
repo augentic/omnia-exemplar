@@ -35,11 +35,11 @@ and optional docstore filters, parameterized SQL queries into `FromRow` records,
 a JOIN entity, and server-assigned ids. The example host (`examples/runtime.rs`) is a single
 `omnia::runtime!` invocation wiring every interface the guest imports —
 including `WasiBlobStore` and `WasiWebSocket` — to the in-tree default
-backends; swapping in production backends from
-[omnia-backends](https://github.com/augentic/omnia-backends) is a host-side
-change only (see the omnia
-[Production Backends guide](https://github.com/augentic/omnia/blob/main/docs/guides/production-backends.md)).
-The omnia crates are crates.io dependencies (currently 0.38.1) declared once
+backends. Production hosts can pair omnia 0.39.0 with
+[omnia-backends 0.33.0](https://github.com/augentic/omnia-backends/releases/tag/v0.33.0)
+without changing the guest. See the
+[Production Backends guide](https://github.com/augentic/omnia/blob/v0.39.0/docs/guides/production-backends.md).
+The omnia crates are crates.io dependencies (currently 0.39.0) declared once
 under `[workspace.dependencies]` in `Cargo.toml`; every `omnia-*` line moves
 together. Outbound HTTP caching is opt-in per call site through
 `omnia_sdk::http::cache`, a fetch decorator that stores responses in a
@@ -182,9 +182,7 @@ module per interface (`config`, `http`, `identity`, `keyvalue`, and
 `messaging` in the pipeline; `blobstore`, `docstore`, `sql`, and
 `websocket` in the showcases). A handler is therefore code that runs only
 inside the guest, and each stem's suites drive it through that stem's
-compiled component. `omnia_sdk::http::cache` wraps a key-value bucket the
-call site opens (`HttpCache::new(bucket)`), so `gtfs-adapter`'s cached
-clients stay plain functions.
+compiled component.
 
 ## Adding a new handler
 
@@ -242,7 +240,10 @@ prefixing is a host-side messaging backend concern (`KAFKA_TOPIC_PREFIX` /
 
 `WEBSOCKET_ADDR` in `.env.example` is read by the example host, not the
 guest: it is the bind address for `WebSocketDefault` (the backend behind
-`POST /examples/alert`), which otherwise defaults to `0.0.0.0:80`.
+`POST /examples/alert`), which otherwise defaults to `0.0.0.0:8081`.
+
+Set `IDENTITY_TOKEN_URL` to the identity provider's HTTP or HTTPS token
+endpoint. `IdentityDefault` validates the URL at startup.
 
 `CONFIG_KEYS` in `.env.example` is also read by the example host, not the
 guest: it names the comma-separated host variables `ConfigDefault` serves
@@ -317,13 +318,11 @@ Patterns worth copying into new services:
   the identity name from the part's `Settings`, acquire a token via
   `identity::open(name).await?.access_token()`, and send it with
   `http::get(url).bearer(token)` (`pattern::identity`).
-- Cached upstream fetches as an explicit decorator, not an ambient runtime
-  feature: `HttpCache::new(bucket).fetch(request)` at the call sites that
-  want it (`gtfs_adapter::fleet::vehicle`,
-  `gtfs_adapter::block_mgt::cached_allocation`), keyed by a quoted
-  `If-None-Match` etag, which `HttpCache` hashes into a portable state key,
-  with `max-age` as the TTL; every other request uses the bare
-  `http::fetch` and sends no cache headers.
+- Cached upstream fetches are opt-in. `gtfs_adapter::fleet::vehicle` uses
+  `HttpCache::new(bucket).fetch(request)` with a strong quoted `If-None-Match`
+  tag and a five-minute `max-age`. The cache keys on the whole request
+  except `Cache-Control` and respects shared-cache restrictions. Block
+  Management sends its authenticated, timestamped requests directly.
 - Credential material in configuration, carried as ordinary request data
   (the `Client-Cert` header), so outbound HTTP stays generic.
 - Recording backends: `MatchedHttp` answers only the exact requests a test
