@@ -13,7 +13,7 @@ use omnia_test::host::{
 use omnia_wasi_config::WasiConfig;
 use omnia_wasi_http::WasiHttp;
 use omnia_wasi_identity::WasiIdentity;
-use omnia_wasi_keyvalue::{KeyValueClient as _, Lifetime, WasiKeyValue};
+use omnia_wasi_keyvalue::{KeyValueClient, Lifetime, WasiKeyValue};
 use omnia_wasi_messaging::WasiMessaging;
 use omnia_wasi_otel::WasiOtel;
 use serde_json::{Value, json};
@@ -95,9 +95,17 @@ impl Adapter {
     }
 
     async fn boot(&self) -> Runtime<impl Provides<WasiHttp> + Provides<WasiMessaging>> {
+        self.boot_with_state(self.backends.keyvalue.clone()).await
+    }
+
+    /// Boots the component with a replacement state backend.
+    pub async fn boot_with_state(
+        &self, state: impl KeyValueClient + Clone,
+    ) -> Runtime<impl Provides<WasiHttp> + Provides<WasiMessaging>> {
         let backends = self
             .backends
             .clone()
+            .keyvalue(state)
             .http(self.http.clone())
             .identity(FixedIdentity::new("mock_access_token"))
             .messaging(self.sink.clone());
@@ -128,7 +136,7 @@ pub fn fleet_query(vehicle_id: &str) -> String {
     format!("{FLEET_BASE}/vehicles?{query}")
 }
 
-/// The Block Management lookup `cached_allocation` makes for a fleet id at a
+/// The Block Management lookup `allocation` makes for a fleet id at a
 /// message timestamp.
 pub fn allocation_query(fleet_id: &str, at: Timestamp) -> String {
     format!(

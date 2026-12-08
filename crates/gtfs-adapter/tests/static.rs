@@ -6,12 +6,16 @@
 
 mod support;
 
+use std::sync::Arc;
+
+use axum::http::header::{AUTHORIZATION, CACHE_CONTROL};
 use axum::http::{Method, Request, StatusCode};
 use bytes::Bytes;
 use common::topic;
 use gtfs_adapter::vehicle_info::VehicleInfoReply;
 use jiff::{SignedDuration, Timestamp};
-use omnia_test::host::{HandleError, MatchedHttp};
+use omnia_test::host::{self, HandleError, MatchedHttp};
+use omnia_wasi_keyvalue::{Bucket, Error, FutureResult, KeyValueClient};
 use serde_json::{Value, json};
 
 use self::support::{
@@ -29,7 +33,7 @@ fn fixture_value(raw: &[u8], index: usize) -> Value {
     records[index]["value"].clone()
 }
 
-// The handlers key the allocation lookup on this timestamp.
+// Block Management finds the allocation as of this timestamp.
 fn message_timestamp(value: &Value) -> Timestamp {
     value["messageData"]["timestamp"]
         .as_str()
@@ -41,28 +45,42 @@ fn message_timestamp(value: &Value) -> Timestamp {
 #[tokio::test]
 async fn motion_location() {
     let value = fixture_value(PULSE_TO_MOTION, 0);
+    let first = message_timestamp(&value);
+    let next = first.checked_add(SignedDuration::from_secs(1)).expect("next timestamp");
+    let mut later = value.clone();
+    later["messageData"]["timestamp"] = json!(next.to_string());
+    let fleet = fleet_query("EMP484");
+    let first_allocation = allocation_query("59144", first);
+    let next_allocation = allocation_query("59144", next);
     let adapter = Adapter::new(
-        MatchedHttp::default().on(Method::GET, fleet_query("EMP484"), ok(FLEET_QUERY)).on(
-            Method::GET,
-            allocation_query("59144", message_timestamp(&value)),
-            ok("null"),
-        ),
+        MatchedHttp::default()
+            .on(Method::GET, &fleet, ok(FLEET_QUERY))
+            .on(Method::GET, &first_allocation, ok("null"))
+            .on(Method::GET, &next_allocation, ok("null")),
     )
     .await;
 
-    adapter.deliver(topic::PULSE_TO_MOTION, value.to_string()).await.expect("should succeed");
+    for reading in [value, later] {
+        adapter.deliver(topic::PULSE_TO_MOTION, reading.to_string()).await.expect("location");
+    }
+
+    let requests = adapter.http.requests();
+    let urls: Vec<_> = requests.iter().map(|request| request.uri.to_string()).collect();
+    assert_eq!(urls, [fleet, first_allocation, next_allocation]);
+    for request in &requests[1..] {
+        assert_eq!(request.headers[AUTHORIZATION], "Bearer mock_access_token:test-identity");
+        assert!(!request.headers.contains_key(CACHE_CONTROL));
+    }
 
     let published = adapter.sink.sent();
-    assert_eq!(published.len(), 1);
-
-    let record = &published[0];
-    assert_eq!(record.topic, topic::GTFS_VP);
-    // the key is the fleet identifier resolved from the message's external id
-    let key = record.metadata.as_ref().and_then(|metadata| metadata.inner.get("key"));
-    assert_eq!(key.map(String::as_str), Some("59144"));
-
-    let entity: Value = serde_json::from_slice(&record.payload).expect("should parse payload");
-    assert_eq!(entity["id"], "59144");
+    assert_eq!(published.len(), 2);
+    for record in published {
+        assert_eq!(record.topic, topic::GTFS_VP);
+        let key = record.metadata.as_ref().and_then(|metadata| metadata.get("key"));
+        assert_eq!(key.map(String::as_str), Some("59144"));
+        let entity: Value = serde_json::from_slice(&record.payload).expect("should parse payload");
+        assert_eq!(entity["id"], "59144");
+    }
 }
 
 #[tokio::test]
@@ -166,6 +184,34 @@ async fn pax_occupancy() {
     adapter.deliver(topic::PASSENGER_COUNT, value.to_string()).await.expect("should succeed");
 
     assert!(adapter.backends.state(key).await.is_none(), "occupancy status should be cleared");
+}
+
+#[tokio::test]
+async fn pax_occupancy_unsupported_state() {
+    #[derive(Clone, Debug)]
+    struct UnsupportedState;
+
+    impl KeyValueClient for UnsupportedState {
+        fn open_bucket(&self, identifier: String) -> FutureResult<Arc<dyn Bucket>> {
+            assert_eq!(identifier, host::STATE_BUCKET);
+            Box::pin(async {
+                Err(Error::Unsupported("state unavailable on this backend".into()).into())
+            })
+        }
+    }
+
+    let adapter = Adapter::new(MatchedHttp::default()).await;
+    let runtime = adapter.boot_with_state(UnsupportedState).await;
+    let payload = fixture_value(PASSENGER_COUNT, 0).to_string();
+    let error = host::deliver(&runtime, topic::PASSENGER_COUNT, payload)
+        .await
+        .expect_err("the state backend refuses the write");
+    runtime.shutdown();
+
+    assert!(
+        matches!(&error, HandleError::Rejected(reason) if reason.contains("state unavailable on this backend")),
+        "{error}"
+    );
 }
 
 #[tokio::test]

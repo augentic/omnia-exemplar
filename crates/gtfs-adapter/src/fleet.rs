@@ -16,8 +16,7 @@ pub struct FleetSettings {
     fleet_url: String,
 }
 
-// Responses are cached for five minutes in the `default` bucket under the
-// quoted etag `"fleet:<query>"`.
+// Fleet requests with the same query can share a response for five minutes.
 pub(crate) async fn vehicle(vehicle_id: &str) -> Result<Option<Vehicle>> {
     let Ok(identifier) = Identifier::from_str(vehicle_id);
     let query = identifier.to_query();

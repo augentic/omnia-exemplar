@@ -1,9 +1,7 @@
 //! Block Management API client.
 
 use anyhow::Context as _;
-use http::header::{CACHE_CONTROL, IF_NONE_MATCH};
-use omnia_sdk::http::cache::HttpCache;
-use omnia_sdk::{Result, Settings, bad_gateway, identity, keyvalue};
+use omnia_sdk::{Result, Settings, bad_gateway, http, identity};
 use serde::{Deserialize, Serialize};
 
 /// The settings the Block Management client reads.
@@ -15,11 +13,7 @@ pub struct BlockMgtSettings {
     api_identity: String,
 }
 
-// Responses are cached for twenty seconds in the `default` bucket under the
-// quoted etag `"allocation:<vehicle_id>"`.
-pub(crate) async fn cached_allocation(
-    vehicle_id: &str, timestamp: i64,
-) -> Result<Option<BlockInstance>> {
+pub(crate) async fn allocation(vehicle_id: &str, timestamp: i64) -> Result<Option<BlockInstance>> {
     let BlockMgtSettings {
         block_mgt_url: url,
         api_identity,
@@ -30,14 +24,8 @@ pub(crate) async fn cached_allocation(
         "{url}/allocations/vehicles/{vehicle_id}?currentTrip=true&siblings=true&nowUnixTimeSeconds={timestamp}"
     );
 
-    // `HttpCache` requires a quoted strong etag.
-    let request = omnia_sdk::http::get(endpoint)
-        .header(CACHE_CONTROL, "max-age=20")
-        .header(IF_NONE_MATCH, format!("\"allocation:{vehicle_id}\""))
-        .bearer(token)
-        .build()?;
-    let cache = HttpCache::new(keyvalue::default().await?);
-    let response = cache.fetch(request).await.context("fetching allocations")?;
+    let response =
+        http::get(endpoint).bearer(token).fetch().await.context("fetching allocations")?;
 
     if !response.status().is_success() {
         return Err(bad_gateway!("Block Management API returned {}", response.status()));
