@@ -107,8 +107,8 @@ pub const CONTRACT_VERSION: u32 = 1;
 /// - `crates/common` holds the topic table every stem shares;
 /// - `examples/runtime.rs` is the local host behind the `host` feature;
 /// - the rest is the tooling this repository runs under, the toolchain,
-///   the formatter, lint, deny, and vet configuration, the task runner,
-///   and the workflows.
+///   the formatter, lint, deny, and vet configuration, the editor's
+///   analysis settings, the task runner, and the workflows.
 pub static ENTRIES: &[Entry] = &[
     exact!(".github/dependabot.yml", Role::Static),
     exact!(".github/workflows/audit.yaml", Role::Static),
@@ -117,7 +117,6 @@ pub static ENTRIES: &[Entry] = &[
     seed!(".github/workflows/publish.yaml", Role::Static),
     exact!(".github/workflows/release.yaml", Role::Static),
     exact!(".gitignore", Role::Static),
-    exact!(".vscode/settings.json", Role::Static),
     Entry {
         source: "templates/guest/core/Cargo.toml",
         path: "Cargo.toml",
@@ -134,6 +133,7 @@ pub static ENTRIES: &[Entry] = &[
     seed!("deny.toml", Role::Static),
     seed!("examples/runtime.rs", Role::Static),
     exact!("mise.toml", Role::Static),
+    seed!("rust-analyzer.toml", Role::Owned),
     exact!("rust-toolchain.toml", Role::Static),
     exact!("rustfmt.toml", Role::Static),
     seed!("src/lib.rs", Role::Listed),

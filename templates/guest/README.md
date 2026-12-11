@@ -29,13 +29,16 @@ mode:
   syntax-checked, and are never diffed against the root, because the
   root's copies legitimately diverge over time.
 
-[`core/`](core/) also carries `RELEASES.md` and the supply-chain files
-`supply-chain/config.toml`, `supply-chain/audits.toml`, and
-`supply-chain/imports.lock`. Those four are owned. Scaffolding writes an
-owned file when the tree lacks it. Drift and restore never compare it or
-write it back. A guest fills the supply-chain files in with `mise run
-vet-regen` once its dependencies resolve, and again after a dependency
-update. The release workflows edit `RELEASES.md`.
+[`core/`](core/) also carries `RELEASES.md`, `rust-analyzer.toml`, and
+the supply-chain files `supply-chain/config.toml`,
+`supply-chain/audits.toml`, and `supply-chain/imports.lock`. Those five
+are owned. Scaffolding writes an owned file
+when the tree lacks it. Drift and restore never compare it or write it
+back. A guest fills the supply-chain files in with `mise run vet-regen`
+once its dependencies resolve, and again after a dependency update. The
+release workflows edit `RELEASES.md`. A guest tunes `rust-analyzer.toml`,
+which points the editor's analysis at `wasm32-wasip3`, as its developers
+need.
 
 No template file carries a placeholder for the operator to fill: the
 deploy parameters of `.github/workflows/publish.yaml` are read from the

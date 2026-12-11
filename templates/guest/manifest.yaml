@@ -23,7 +23,7 @@ schema-version: 5
 # `contract-digest` fingerprints the crate's files; the template check
 # names the value to record when it no longer matches.
 contract-version: 1
-contract-digest: "a36743d9b9d7242c"
+contract-digest: "03b937f7161e1c25"
 
 assemblies:
   core:
@@ -80,9 +80,9 @@ assemblies:
       - source: .gitignore
         target: .gitignore
         proof: exact
-      - source: .vscode/settings.json
-        target: .vscode/settings.json
-        proof: exact
+      - source: templates/guest/core/rust-analyzer.toml
+        target: rust-analyzer.toml
+        proof: seed
       - source: supply-chain/README.md
         target: supply-chain/README.md
         proof: exact

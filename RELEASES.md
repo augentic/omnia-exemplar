@@ -10,6 +10,7 @@ Unreleased
 
 ### Changed
 
+- A guest started from the template gets a `rust-analyzer.toml` in place of `.vscode/settings.json`, so any editor running rust-analyzer analyses it for `wasm32-wasip3` and checks it with clippy. The guest owns the file. A guest started earlier may keep or delete its `.vscode/settings.json`, which the template no longer reads.
 - The exemplar and guest template use Omnia 0.39.0. Production hosts can pair it with Omnia Backends 0.33.0.
 - `gtfs-adapter` fetches Block Management allocations for each message timestamp, without caching authenticated responses. Fleet lookups still use the HTTP cache.
 - `pulse-adapter` acknowledges and counts an update more than a minute old, and `gtfs-adapter` a sign-on already applied or superseded, where each rejected them as bad requests.
