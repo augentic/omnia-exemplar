@@ -1,0 +1,8 @@
+# rust-analyzer reads this file in any editor. The guest compiles for
+# wasm32-wasip3, so analysis and the on-save check target it too.
+[cargo]
+cfgs = ["!miri"]
+target = "wasm32-wasip3"
+
+[check]
+command = "clippy"
