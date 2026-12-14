@@ -5,6 +5,7 @@
 //!
 //! | Key | Value |
 //! | --- | --- |
+//! | `motionGtfs.allocation.{vehicle_id}` | the train's decoded [`BlockInstance`](crate::block_mgt::BlockInstance), or `null` when unallocated |
 //! | `motionGtfs.trip.vehicle.{vehicle_id}` | the vehicle's current [`TripInstance`](crate::trip::TripInstance) |
 //! | `motionGtfs.vehicle.signOn.{vehicle_id}` | the Unix timestamp of the vehicle's sign-on |
 //! | `motionGtfs.serialTimestamp.{vehicle_id}` | the newest sign-on time applied for the vehicle |
@@ -14,6 +15,11 @@
 //! accepts it. God-mode overrides live under a separate `god_mode.` prefix
 //! (see `god_mode`) so operational overrides are never confused with
 //! pipeline state.
+
+#[must_use]
+pub fn allocation(vehicle_id: &str) -> String {
+    format!("motionGtfs.allocation.{vehicle_id}")
+}
 
 #[must_use]
 pub fn trip(vehicle_id: &str) -> String {

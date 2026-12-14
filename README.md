@@ -310,7 +310,8 @@ Patterns worth copying into new services:
 - Decode-through-cache: expensive lookups go through the `default`
   key-value bucket in one handler — `get_json` miss → `Settings` →
   `fetch_json` → `set_json` with a TTL — instead of a separate
-  cache-population process (`pattern::decode`, `pulse_adapter::stops`).
+  cache-population process (`pattern::decode`, `pulse_adapter::stops`,
+  `gtfs_adapter::block_mgt::cached_allocation`).
 - Optimistic concurrency (`Bucket::update_json`): a versioned state update
   checks the caller's version in its closure and answers `conflict!`, a
   `409 Conflict` (`pattern::cas`).
@@ -322,7 +323,8 @@ Patterns worth copying into new services:
   `HttpCache::new(bucket).fetch(request)` with a strong quoted `If-None-Match`
   tag and a five-minute `max-age`. The cache keys on the whole request
   except `Cache-Control` and respects shared-cache restrictions. Block
-  Management sends its authenticated, timestamped requests directly.
+  Management caches decoded allocations in its own state and sends a plain
+  authenticated request on a miss.
 - Credential material in configuration, carried as ordinary request data
   (the `Client-Cert` header), so outbound HTTP stays generic.
 - Recording backends: `MatchedHttp` answers only the exact requests a test

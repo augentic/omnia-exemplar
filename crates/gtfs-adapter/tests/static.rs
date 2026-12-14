@@ -8,7 +8,7 @@ mod support;
 
 use std::sync::Arc;
 
-use axum::http::header::{AUTHORIZATION, CACHE_CONTROL};
+use axum::http::header::{AUTHORIZATION, CACHE_CONTROL, IF_NONE_MATCH};
 use axum::http::{Method, Request, StatusCode};
 use bytes::Bytes;
 use common::topic;
@@ -19,8 +19,8 @@ use omnia_wasi_keyvalue::{Bucket, Error, FutureResult, KeyValueClient};
 use serde_json::{Value, json};
 
 use self::support::{
-    Adapter, allocation_query, fleet_query, ok, serial_data, trip_instance, trip_instances,
-    trip_query,
+    Adapter, BLOCK_MGT_BASE, FLEET_BASE, allocation_query, fleet_query, ok, serial_data,
+    trip_instance, trip_instances, trip_query,
 };
 
 const FLEET_QUERY: &[u8] = include_bytes!("../data/fleet-query.json");
@@ -46,40 +46,95 @@ fn message_timestamp(value: &Value) -> Timestamp {
 async fn motion_location() {
     let value = fixture_value(PULSE_TO_MOTION, 0);
     let first = message_timestamp(&value);
-    let next = first.checked_add(SignedDuration::from_secs(1)).expect("next timestamp");
-    let mut later = value.clone();
-    later["messageData"]["timestamp"] = json!(next.to_string());
     let fleet = fleet_query("EMP484");
     let first_allocation = allocation_query("59144", first);
-    let next_allocation = allocation_query("59144", next);
-    let adapter = Adapter::new(
-        MatchedHttp::default()
-            .on(Method::GET, &fleet, ok(FLEET_QUERY))
-            .on(Method::GET, &first_allocation, ok("null"))
-            .on(Method::GET, &next_allocation, ok("null")),
-    )
+    let adapter = Adapter::new(MatchedHttp::default().on(Method::GET, &fleet, ok(FLEET_QUERY)).on(
+        Method::GET,
+        &first_allocation,
+        ok("null"),
+    ))
     .await;
 
-    for reading in [value, later] {
-        adapter.deliver(topic::PULSE_TO_MOTION, reading.to_string()).await.expect("location");
-    }
+    adapter.deliver(topic::PULSE_TO_MOTION, value.to_string()).await.expect("location");
 
     let requests = adapter.http.requests();
     let urls: Vec<_> = requests.iter().map(|request| request.uri.to_string()).collect();
-    assert_eq!(urls, [fleet, first_allocation, next_allocation]);
+    assert_eq!(urls, [fleet, first_allocation]);
     for request in &requests[1..] {
         assert_eq!(request.headers[AUTHORIZATION], "Bearer mock_access_token:test-identity");
         assert!(!request.headers.contains_key(CACHE_CONTROL));
     }
 
     let published = adapter.sink.sent();
-    assert_eq!(published.len(), 2);
+    assert_eq!(published.len(), 1);
     for record in published {
         assert_eq!(record.topic, topic::GTFS_VP);
         let key = record.metadata.as_ref().and_then(|metadata| metadata.get("key"));
         assert_eq!(key.map(String::as_str), Some("59144"));
         let entity: Value = serde_json::from_slice(&record.payload).expect("should parse payload");
         assert_eq!(entity["id"], "59144");
+    }
+}
+
+#[tokio::test]
+async fn motion_location_twice() {
+    for allocation in [
+        json!({
+            "tripId": "TRIP-7",
+            "startTime": "11:30:00",
+            "serviceDate": "20251120",
+            "vehicleIds": ["59144"],
+            "error": false,
+        }),
+        Value::Null,
+    ] {
+        let first = fixture_value(PULSE_TO_MOTION, 0);
+        let mut second = first.clone();
+        second["messageData"]["timestamp"] =
+            (message_timestamp(&first) + SignedDuration::from_secs(5)).to_string().into();
+        let adapter = Adapter::new(
+            MatchedHttp::default().on(Method::GET, fleet_query("EMP484"), ok(FLEET_QUERY)).on(
+                Method::GET,
+                allocation_query("59144", message_timestamp(&first)),
+                ok(allocation.to_string()),
+            ),
+        )
+        .await;
+        let trip = serde_json::to_vec(&trip_instance("TRIP-7")).expect("should serialize");
+        adapter.plant("motionGtfs.trip.vehicle.59144", &trip).await;
+
+        for value in [first, second] {
+            adapter
+                .deliver(topic::PULSE_TO_MOTION, value.to_string())
+                .await
+                .expect("should succeed");
+        }
+
+        let published = adapter.sink.sent();
+        assert_eq!(published.len(), 2);
+        for record in &published {
+            assert_eq!(record.topic, topic::GTFS_VP);
+            let entity: Value =
+                serde_json::from_slice(&record.payload).expect("should parse payload");
+            assert_eq!(entity["id"], "59144");
+            assert_eq!(entity["vehicle"]["trip"].is_null(), allocation.is_null());
+        }
+
+        let requests = adapter.http.requests();
+        assert_eq!(
+            requests
+                .iter()
+                .filter(|request| request.uri.to_string().starts_with(FLEET_BASE))
+                .count(),
+            1
+        );
+        let allocations: Vec<_> = requests
+            .iter()
+            .filter(|request| request.uri.to_string().starts_with(BLOCK_MGT_BASE))
+            .collect();
+        assert_eq!(allocations.len(), 1);
+        assert!(!allocations[0].headers.contains_key(CACHE_CONTROL));
+        assert!(!allocations[0].headers.contains_key(IF_NONE_MATCH));
     }
 }
 
