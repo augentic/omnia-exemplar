@@ -20,6 +20,11 @@ State lives under the `motionGtfs.` prefix; see `src/state_keys.rs` for the
 key catalog. A vehicle id that is not a portable key segment is refused with
 `400` before any key is built from it.
 
+Each train's decoded Block Management allocation, including an empty answer,
+is cached for twenty seconds. A miss fetches the allocation at the message's
+timestamp. That answer serves all messages for the train until it expires,
+even if their timestamps differ. Fleet lookups retain the HTTP cache.
+
 ## Tests
 
 - `tests/static.rs` — captured Kafka fixtures (`data/`) delivered to the
@@ -27,8 +32,8 @@ key catalog. A vehicle id that is not a portable key segment is refused with
   `omnia_test::host` backends. `tests/support/` seeds the configuration and
   state, and declares the exact upstream URLs each test seeds on
   `MatchedHttp`. The scenarios cover vehicle positions, dead reckoning,
-  repeated, superseded and retried sign-ons, tag filtering, occupancy
-  status, and vehicle info.
+  allocation caching, repeated, superseded and retried sign-ons, tag
+  filtering, occupancy status, and vehicle info.
 - `tests/god_mode.rs` — the feature-gated override: refused when disabled,
   and, when enabled, applied to the next sign-on (run with
   `--features god-mode`).

@@ -136,7 +136,7 @@ pub fn fleet_query(vehicle_id: &str) -> String {
     format!("{FLEET_BASE}/vehicles?{query}")
 }
 
-/// The Block Management lookup `allocation` makes for a fleet id at a
+/// The Block Management lookup `cached_allocation` makes for a fleet id at a
 /// message timestamp.
 pub fn allocation_query(fleet_id: &str, at: Timestamp) -> String {
     format!(

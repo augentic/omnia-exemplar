@@ -1,8 +1,14 @@
 //! Block Management API client.
 
-use anyhow::Context as _;
-use omnia_sdk::{Result, Settings, bad_gateway, http, identity};
+use std::time::Duration;
+
+use omnia_sdk::keyvalue::Bucket;
+use omnia_sdk::{Result, Settings, http, identity};
 use serde::{Deserialize, Serialize};
+
+use crate::state_keys;
+
+const ALLOCATION_TTL: Duration = Duration::from_secs(20);
 
 /// The settings the Block Management client reads.
 #[derive(Debug, Settings)]
@@ -13,7 +19,15 @@ pub struct BlockMgtSettings {
     api_identity: String,
 }
 
-pub(crate) async fn allocation(vehicle_id: &str, timestamp: i64) -> Result<Option<BlockInstance>> {
+// One answer serves all timestamps for this train until its twenty-second TTL expires.
+pub(crate) async fn cached_allocation(
+    state: &Bucket, vehicle_id: &str, timestamp: i64,
+) -> Result<Option<BlockInstance>> {
+    let key = state_keys::allocation(vehicle_id);
+    if let Some(allocation) = state.get_json::<Option<BlockInstance>>(&key).await? {
+        return Ok(allocation);
+    }
+
     let BlockMgtSettings {
         block_mgt_url: url,
         api_identity,
@@ -24,16 +38,8 @@ pub(crate) async fn allocation(vehicle_id: &str, timestamp: i64) -> Result<Optio
         "{url}/allocations/vehicles/{vehicle_id}?currentTrip=true&siblings=true&nowUnixTimeSeconds={timestamp}"
     );
 
-    let response =
-        http::get(endpoint).bearer(token).fetch().await.context("fetching allocations")?;
-
-    if !response.status().is_success() {
-        return Err(bad_gateway!("Block Management API returned {}", response.status()));
-    }
-
-    let body = response.into_body();
-    let allocation: Option<BlockInstance> =
-        serde_json::from_slice(&body).context("deserializing allocations")?;
+    let allocation: Option<BlockInstance> = http::get(endpoint).bearer(token).fetch_json().await?;
+    state.set_json(&key, &allocation, Some(ALLOCATION_TTL)).await?;
 
     Ok(allocation)
 }
