@@ -36,7 +36,9 @@ are owned. Scaffolding writes an owned file
 when the tree lacks it. Drift and restore never compare it or write it
 back. A guest fills the supply-chain files in with `mise run vet-regen`
 once its dependencies resolve, and again after a dependency update. The
-release workflows edit `RELEASES.md`. A guest tunes `rust-analyzer.toml`,
+release workflows generate `RELEASES.md` from merged pull requests at
+each cut or patch. Leave its `Unreleased` section empty on `main` and
+review the notes on the release branch. A guest tunes `rust-analyzer.toml`,
 which points the editor's analysis at `wasm32-wasip3`, as its developers
 need.
 
