@@ -9,7 +9,7 @@ use capability::table::{ReadingReply, ReadingRequest, sql};
 use http::header::CONTENT_TYPE;
 use http::{Request, StatusCode};
 use omnia::{Connect as _, Provides, Runtime};
-use omnia_test::host::sql::{Row, Value};
+use omnia_test::host::sql::{Field, ResultSet, Row, Value};
 use omnia_test::host::{
     Backends, Broadcasted, Deployment, ScriptedTables, Sink, precompiled, send,
 };
@@ -145,11 +145,25 @@ async fn upsert_note() {
 
 #[tokio::test]
 async fn record_reading() {
-    // The handler reports only how many rows the select returns, so the two
-    // scripted rows carry no fields.
+    let reading = Row {
+        fields: vec![
+            Field {
+                name: "sensor".to_string(),
+                value: Value::Str(Some("temp-1".to_string())),
+            },
+            Field {
+                name: "value".to_string(),
+                value: Value::Double(Some(22.0)),
+            },
+        ],
+    };
+    let readings = ResultSet {
+        columns: ["sensor", "value"].map(ToString::to_string).into(),
+        rows: vec![reading; 2],
+    };
     let tables = ScriptedTables::default()
         .on_exec(|statement, _| statement == sql::INSERT, 1)
-        .on_query(|statement, _| statement == sql::SELECT, vec![Row { fields: Vec::new() }; 2]);
+        .on_query(|statement, _| statement == sql::SELECT, readings);
     let runtime = boot(Backends::defaults().await.sql(tables.clone())).await;
 
     let request = ReadingRequest {

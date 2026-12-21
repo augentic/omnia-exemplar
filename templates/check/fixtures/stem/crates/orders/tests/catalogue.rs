@@ -6,7 +6,7 @@ mod support;
 use axum::http::{Request, StatusCode};
 use bytes::Bytes;
 use omnia::{Provides, Runtime};
-use omnia_test::host::sql::{Field, Row, Value};
+use omnia_test::host::sql::{Field, ResultSet, Row, Value};
 use omnia_test::host::{self, Backends, ScriptedTables};
 use omnia_wasi_http::WasiHttp;
 use orders::catalogue::{CatalogueItem, CatalogueReply};
@@ -45,7 +45,10 @@ async fn queries_cache_serve() {
             sql.starts_with("SELECT sku, cents, in_stock FROM catalogue")
                 && matches!(params, [Value::Int64(Some(0))])
         },
-        vec![item_row("cake", 450, true), item_row("tea", 300, false)],
+        ResultSet {
+            columns: ["sku", "cents", "in_stock"].map(ToString::to_string).into(),
+            rows: vec![item_row("cake", 450, true), item_row("tea", 300, false)],
+        },
     );
     let runtime = boot(Backends::defaults().await.sql(tables.clone())).await;
 

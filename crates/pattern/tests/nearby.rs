@@ -12,7 +12,7 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::{Method, Request, Response, StatusCode};
 use bytes::Bytes;
 use omnia::{Provides, Runtime};
-use omnia_test::host::sql::{Error, Field, Row, Value};
+use omnia_test::host::sql::{Error, Field, ResultSet, Row, Value};
 use omnia_test::host::{self, Backends, Executed, ScriptedTables};
 use omnia_wasi_http::WasiHttp;
 use pattern::place::{
@@ -98,13 +98,16 @@ async fn radius() {
     const CORNER: (f64, f64) = (-36.8335, 174.7813);
     let tables = ScriptedTables::default().on_query(
         |sql, params| sql.starts_with("SELECT") && params.len() == 4,
-        vec![
-            // ~2.3 km to the north-east: inside the 2 km bounding box but
-            // outside the true radius.
-            place_row("corner", "Corner", CORNER.0, CORNER.1),
-            place_row("ferry", "Ferry Terminal", -36.8429, 174.7668), // ~700 m away
-            place_row("cbd", "City Centre", -36.8485, 174.7633),
-        ],
+        ResultSet {
+            columns: ["id", "name", "lat", "lon"].map(ToString::to_string).into(),
+            rows: vec![
+                // ~2.3 km to the north-east: inside the 2 km bounding box but
+                // outside the true radius.
+                place_row("corner", "Corner", CORNER.0, CORNER.1),
+                place_row("ferry", "Ferry Terminal", -36.8429, 174.7668), // ~700 m away
+                place_row("cbd", "City Centre", -36.8485, 174.7633),
+            ],
+        },
     );
     let runtime = boot(Backends::defaults().await.sql(tables.clone())).await;
 

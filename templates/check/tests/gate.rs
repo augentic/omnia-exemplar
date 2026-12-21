@@ -110,10 +110,8 @@ fn seed_features() {
     let seed = replica.read(SEED_MANIFEST);
     let pin =
         seed.lines().find(|line| line.starts_with("serde = ")).expect("the seed pins `serde`");
-    replica.write(
-        SEED_MANIFEST,
-        &seed.replace(pin, "serde = { version = \"1.0.229\", features = [\"derive\", \"rc\"] }"),
-    );
+    let with_rc = pin.replace("[\"derive\"]", "[\"derive\", \"rc\"]");
+    replica.write(SEED_MANIFEST, &seed.replace(pin, &with_rc));
 
     let failures = template_check::run(replica.root()).expect("contract inputs readable");
 
