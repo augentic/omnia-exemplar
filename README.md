@@ -35,11 +35,11 @@ and optional docstore filters, parameterized SQL queries into `FromRow` records,
 a JOIN entity, and server-assigned ids. The example host (`examples/runtime.rs`) is a single
 `omnia::runtime!` invocation wiring every interface the guest imports —
 including `WasiBlobStore` and `WasiWebSocket` — to the in-tree default
-backends. Production hosts can pair omnia 0.39.0 with
-[omnia-backends 0.33.0](https://github.com/augentic/omnia-backends/releases/tag/v0.33.0)
-without changing the guest. See the
-[Production Backends guide](https://github.com/augentic/omnia/blob/v0.39.0/docs/guides/production-backends.md).
-The omnia crates are crates.io dependencies (currently 0.39.0) declared once
+backends. Production hosts can pair omnia with the
+[omnia-backends release](https://github.com/augentic/omnia-backends/releases)
+built for the same omnia version without changing the guest. See the
+[Production Backends guide](https://github.com/augentic/omnia/blob/v0.40.0/docs/guides/production-backends.md).
+The omnia crates are crates.io dependencies (currently 0.40.0) declared once
 under `[workspace.dependencies]` in `Cargo.toml`; every `omnia-*` line moves
 together. Outbound HTTP caching is opt-in per call site through
 `omnia_sdk::http::cache`, a fetch decorator that stores responses in a

@@ -5,7 +5,7 @@ use bytes::Bytes;
 use http::header::CONTENT_TYPE;
 use http::{Method, Request, StatusCode};
 use omnia::{Provides, Runtime};
-use omnia_test::host::sql::{Field, Row, Value as SqlValue};
+use omnia_test::host::sql::{Field, ResultSet, Row, Value as SqlValue};
 use omnia_test::host::{self, Backends, Deployment, Ended, Executed, ScriptedTables, precompiled};
 use omnia_wasi_http::WasiHttp;
 use omnia_wasi_messaging::WasiMessaging;
@@ -64,6 +64,18 @@ fn joined_row(id: i64, description: &str, agency: &str) -> Row {
     ]);
     row
 }
+
+const AGENCY_COLUMNS: [&str; 5] = ["agency_id", "name", "url", "timezone", "created_at"];
+const FEED_COLUMNS: [&str; 4] = ["feed_id", "agency_id", "description", "created_at"];
+const JOINED_COLUMNS: [&str; 7] = [
+    "feed_id",
+    "agency_id",
+    "description",
+    "created_at",
+    "agency_name",
+    "agency_url",
+    "agency_timezone",
+];
 
 fn int_param(params: &[SqlValue], index: usize) -> Option<i64> {
     match params.get(index) {
@@ -148,7 +160,7 @@ const AGENCY_FILTER: &str = "WHERE agency_id = $1";
 async fn create_agency() {
     // Empty table: the first agency takes id 1.
     let empty = tables()
-        .on_query(|sql, params| is_max_id_probe("agency", sql, params), vec![])
+        .on_query(|sql, params| is_max_id_probe("agency", sql, params), newest_id("agency", None))
         .on_exec(|sql, _| sql.starts_with("INSERT INTO agency"), 1);
     let runtime = boot(&empty).await;
 
@@ -161,7 +173,7 @@ async fn create_agency() {
     let populated = tables()
         .on_query(
             |sql, params| is_max_id_probe("agency", sql, params),
-            vec![agency_row(41, "Metro")],
+            newest_id("agency", Some(41)),
         )
         .on_exec(|sql, _| sql.starts_with("INSERT INTO agency"), 1);
     let runtime = boot(&populated).await;
@@ -185,11 +197,32 @@ async fn create_agency() {
     assert_eq!(insert.params[1], SqlValue::Str(Some("Ritchies".to_string())));
 }
 
+// What the max-id probe selects: the table's id column, and the newest id
+// if the table holds any.
+fn newest_id(table: &str, id: Option<i64>) -> ResultSet {
+    let column = format!("{table}_id");
+    let rows = id
+        .map(|id| Row {
+            fields: vec![field_int(&column, id)],
+        })
+        .into_iter()
+        .collect();
+    selected(&[column.as_str()], rows)
+}
+
+// The host refuses a row whose field count differs from `columns`.
+fn selected(columns: &[&str], rows: Vec<Row>) -> ResultSet {
+    ResultSet {
+        columns: columns.iter().map(ToString::to_string).collect(),
+        rows,
+    }
+}
+
 #[tokio::test]
 async fn list_agencies_limit() {
     let tables = tables().on_query(
         |sql, _| sql.contains("ORDER BY created_at DESC"),
-        vec![agency_row(2, "Metro"), agency_row(1, "Ritchies")],
+        selected(&AGENCY_COLUMNS, vec![agency_row(2, "Metro"), agency_row(1, "Ritchies")]),
     );
     let runtime = boot(&tables).await;
 
@@ -213,7 +246,8 @@ async fn list_agencies_limit() {
 
 #[tokio::test]
 async fn get_agency() {
-    let tables = tables().on_query(agency_fetch(1), vec![agency_row(1, "Ritchies")]);
+    let tables = tables()
+        .on_query(agency_fetch(1), selected(&AGENCY_COLUMNS, vec![agency_row(1, "Ritchies")]));
     let runtime = boot(&tables).await;
 
     let _: AgencyReply = ok(&runtime, Method::GET, "/examples/agencies/1", None).await;
@@ -227,7 +261,7 @@ fn agency_fetch(id: i64) -> impl Fn(&str, &[SqlValue]) -> bool + Send + Sync + u
 // Only the agency lookup is scripted, so a write after it fails the request.
 #[tokio::test]
 async fn missing_agency() {
-    let tables = tables().on_query(agency_fetch(99), vec![]);
+    let tables = tables().on_query(agency_fetch(99), selected(&AGENCY_COLUMNS, vec![]));
     let runtime = boot(&tables).await;
     let patch = json!({ "name": "Ghost" });
     let feed = json!({ "description": "Orphan feed" });
@@ -250,7 +284,10 @@ async fn update_agency_partial() {
     // The existence check and the fetch-after-update are the same select,
     // so one rule answers both.
     let tables = tables()
-        .on_query(|sql, _| sql.contains(AGENCY_FILTER), vec![agency_row(1, "Ritchies Transport")])
+        .on_query(
+            |sql, _| sql.contains(AGENCY_FILTER),
+            selected(&AGENCY_COLUMNS, vec![agency_row(1, "Ritchies Transport")]),
+        )
         .on_exec(|sql, _| sql.starts_with("UPDATE agency SET "), 1);
     let runtime = boot(&tables).await;
 
@@ -287,7 +324,8 @@ async fn update_agency_partial() {
 // request.
 #[tokio::test]
 async fn empty_patch() {
-    let tables = tables().on_query(agency_fetch(1), vec![agency_row(1, "Ritchies")]);
+    let tables = tables()
+        .on_query(agency_fetch(1), selected(&AGENCY_COLUMNS, vec![agency_row(1, "Ritchies")]));
     let runtime = boot(&tables).await;
 
     let (status, body) =
@@ -300,11 +338,8 @@ async fn empty_patch() {
 #[tokio::test]
 async fn create_feed_existing() {
     let tables = tables()
-        .on_query(agency_fetch(1), vec![agency_row(1, "Ritchies")])
-        .on_query(
-            |sql, params| is_max_id_probe("feed", sql, params),
-            vec![feed_row(1, 1, "Bus routes and schedules")],
-        )
+        .on_query(agency_fetch(1), selected(&AGENCY_COLUMNS, vec![agency_row(1, "Ritchies")]))
+        .on_query(|sql, params| is_max_id_probe("feed", sql, params), newest_id("feed", Some(1)))
         .on_exec(|sql, _| sql.starts_with("INSERT INTO feed"), 1);
     let runtime = boot(&tables).await;
 
@@ -330,7 +365,10 @@ async fn feeds_by_agency() {
     const FEED_FILTER: &str = "FROM feed WHERE agency_id = $1";
     let tables = tables().on_query(
         |sql, params| sql.contains(FEED_FILTER) && int_param(params, 0) == Some(1),
-        vec![feed_row(2, 1, "Ferry timetables"), feed_row(1, 1, "Bus routes and schedules")],
+        selected(
+            &FEED_COLUMNS,
+            vec![feed_row(2, 1, "Ferry timetables"), feed_row(1, 1, "Bus routes and schedules")],
+        ),
     );
     let runtime = boot(&tables).await;
 
@@ -348,10 +386,13 @@ async fn feeds_by_agency() {
 async fn all_feeds() {
     let tables = tables().on_query(
         |sql, _| sql.contains("LEFT JOIN agency"),
-        vec![
-            joined_row(2, "Ferry timetables", "Ritchies"),
-            joined_row(1, "Bus routes", "Ritchies"),
-        ],
+        selected(
+            &JOINED_COLUMNS,
+            vec![
+                joined_row(2, "Ferry timetables", "Ritchies"),
+                joined_row(1, "Bus routes", "Ritchies"),
+            ],
+        ),
     );
     let runtime = boot(&tables).await;
 
