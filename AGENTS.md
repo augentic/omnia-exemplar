@@ -77,8 +77,9 @@ make lint # lint-host (cargo clippy --workspace --all-targets --all-features, th
 make fmt # cargo +nightly fmt --all
 make vet-regen # regenerate cargo-vet imports/exemptions/unpublished, then vet
 make cov # cargo llvm-cov nextest --workspace --all-features --summary-only
-make sweep # drop target/ artifacts untouched for a week
 ```
+
+Each checkout builds into its own `target/`; only `.env` is linked. Never point `CARGO_TARGET_DIR` or `--target-dir` outside the checkout, or at another checkout. A checkout's `target/` may be deleted at any time, so nothing that must survive lives there. Builds keep no incremental cache or debugging information; `CARGO_PROFILE_DEV_DEBUG=2` restores full debugging information for one command.
 
 If `make ci` cannot run, say exactly why and which checks ran instead.
 
