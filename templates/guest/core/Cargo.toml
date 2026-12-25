@@ -131,6 +131,13 @@ omnia-wasi-websocket = "0.40.0"
 
 common = { path = "crates/common" }
 
+# Lean by default: no incremental cache and no debugging information.
+# `CARGO_PROFILE_DEV_DEBUG=2` restores full detail for one command, which a
+# per-package `debug` key would outrank, so none is set.
+[profile.dev]
+debug = false
+incremental = false
+
 # A stem's suites JIT-compile its guest, and unoptimized cranelift is ~10x
 # slower.
 [profile.dev.package]
