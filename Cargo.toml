@@ -75,7 +75,7 @@ keywords = ["exemplar", "omnia", "wasi", "wasm", "component-model"]
 license = "MIT OR Apache-2.0"
 publish = false
 repository = "https://github.com/augentic/omnia-exemplar"
-rust-version = "1.100"
+rust-version = "1.101"
 version = "0.2.0"
 
 [workspace.lints.rust]
@@ -162,6 +162,7 @@ tally-connector = { path = "crates/tally-connector" }
 [profile.release]
 lto = true
 opt-level = "s"
+trim-paths = "object"
 strip = true
 
 # Lean by default: no incremental cache and no debugging information.
