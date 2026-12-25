@@ -56,9 +56,10 @@ The seed also carries the guest's starting shape:
 - the root `Cargo.toml`, both the workspace and the deployable package,
   with `crate-type = ["cdylib", "rlib"]`, every pin under
   `[workspace.dependencies]`, the `wasm32`-excluded dev-dependencies the
-  rungs build with, the `host` feature, and a dev profile that keeps no
-  incremental cache or debugging information and optimizes the Cranelift
-  crates a stem's suites JIT-compile its guest with;
+  rungs build with, the `host` feature, a release profile that trims
+  build-machine paths from the compiled guest, and a dev profile that
+  keeps no incremental cache or debugging information and optimizes the
+  Cranelift crates a stem's suites JIT-compile its guest with;
 - `src/lib.rs` with `router`, whose handler list composes one entry per
   stem after the anchor `HANDLER_LIST_ANCHOR` names, laid one entry per
   line under the comment that heads the array, so two stems listed in one
