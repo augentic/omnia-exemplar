@@ -2,6 +2,8 @@
 
 The reference guest for [omnia](https://github.com/augentic/omnia) services, and the source of the guest template under `templates/guest`. [README.md](README.md) is the guide: the [architecture](README.md#architecture), the [crate map](README.md#crate-map), [how to add a handler](README.md#adding-a-new-handler), [what to copy and what not to](README.md#copy-this-not-that), the [testing rungs](README.md#testing), the [guest template contract](README.md#guest-template-contract), the [development loop](README.md#development), and [delivery semantics](README.md#delivery-semantics). The rules below are the organisation's shared conventions; where the README is more specific, it governs.
 
+Specification: `README.md`, each `README.md` under `crates/`, `templates/guest/README.md`, `templates/guest/manifest.schema.json`, and the rustdoc of `omnia-template`'s public API under `templates/guest/src/`.
+
 ## A generated guest
 
 For which crate shows which pattern, read the README's [crate map](README.md#crate-map) and [Copy this, not that](README.md#copy-this-not-that).
