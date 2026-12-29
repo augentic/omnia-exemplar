@@ -21,6 +21,18 @@ async fn get_quota<B: Provides<WasiHttp>>(
     json_reply(runtime, request).await
 }
 
+async fn json_reply<B: Provides<WasiHttp>>(
+    runtime: &Runtime<B>, request: Request<Bytes>,
+) -> (StatusCode, Value) {
+    let response = host::send(runtime, request).await.expect("request served");
+    assert_eq!(
+        response.headers().get(CONTENT_TYPE).and_then(|value| value.to_str().ok()),
+        Some("application/json")
+    );
+    let value = serde_json::from_slice(response.body()).expect("JSON body");
+    (response.status(), value)
+}
+
 async fn put_quota<B: Provides<WasiHttp>>(
     runtime: &Runtime<B>, tenant: &str, expected_version: u64, limit: u64,
 ) -> (StatusCode, Value) {
@@ -35,18 +47,6 @@ async fn put_quota<B: Provides<WasiHttp>>(
         ))
         .expect("request");
     json_reply(runtime, request).await
-}
-
-async fn json_reply<B: Provides<WasiHttp>>(
-    runtime: &Runtime<B>, request: Request<Bytes>,
-) -> (StatusCode, Value) {
-    let response = host::send(runtime, request).await.expect("request served");
-    assert_eq!(
-        response.headers().get(CONTENT_TYPE).and_then(|value| value.to_str().ok()),
-        Some("application/json")
-    );
-    let value = serde_json::from_slice(response.body()).expect("JSON body");
-    (response.status(), value)
 }
 
 #[tokio::test]
