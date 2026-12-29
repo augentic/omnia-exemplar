@@ -144,6 +144,7 @@ The guest:
 | `GET/POST /examples/agencies/{agency_id}/feeds` | `sql::{list_agency_feeds, create_feed}` — per-agency feeds with referential checks |
 | `GET /examples/feeds`, `DELETE /examples/feeds/{id}` | `sql::{list_all_feeds, delete_feed}` — JOIN listing and delete with 404-on-zero-rows |
 | `POST /examples/patterns/decode` | `pattern::decode_segment` — decode-through-cache over `keyvalue`, `config`, and `http` |
+| `GET /examples/patterns/quotas/{tenant}` | `pattern::read_quota` — read a tenant’s current quota and version |
 | `PUT /examples/patterns/quotas/{tenant}` | `pattern::update_quota` — optimistic concurrency over `Bucket::update_json` (`409 Conflict` via `conflict!`) |
 | `GET /examples/patterns/upstream/{resource}` | `pattern::fetch_upstream_status` — bearer-token auth via `identity::open` and `Identity::access_token` |
 | `POST /examples/patterns/places`, `GET /examples/patterns/nearby` | `pattern::{upsert_place, nearby_places}` — `INSERT … ON CONFLICT` upsert (`PlaceError`) and bounding-box + haversine query |
@@ -427,9 +428,10 @@ the run. There is no hand-written mock anywhere in the workspace.
   the JOIN listing, and server-assigned ids
 - `crates/pattern/tests` — `MatchedHttp`, `ScriptedTables`,
   `FixedIdentity`, and seeded configuration covering the decode cache (hit
-  and miss), the versioned quota write's stale-version `409`, the
-  non-portable tenant and code `400`s, named-identity bearer auth, the
-  nearby query, and the upsert with its structured-error rejection
+  and miss), the versioned quota read and write with its stale-version
+  `409`, the non-portable tenant and code `400`s, named-identity bearer
+  auth, the nearby query, and the upsert with its structured-error
+  rejection
 - `templates/guest/tests` — the template crate's contract: a tree
   scaffolded once, its static files held and restored, its root manifest
   held around its stem list
