@@ -7,7 +7,7 @@ each handler here composes several:
 | Module | Interfaces | Handler |
 | --- | --- | --- |
 | `decode` | `config` + `http` + `keyvalue` | `decode_segment` — decode-through-cache with a config-carried client certificate |
-| `cas` | `keyvalue` (`Bucket::update_json`) | `update_quota` — optimistic concurrency over `Bucket::update_json`, answering `409 Conflict` with `conflict!` |
+| `cas` | `keyvalue` (`Bucket::get_json`, `Bucket::update_json`) | `read_quota` — the current quota and version; `update_quota` — optimistic concurrency over `Bucket::update_json`, answering `409 Conflict` with `conflict!` |
 | `identity` | `config` + `identity` + `http` | `fetch_upstream_status` — resolving an upstream identity via `IdentitySettings`, acquiring a bearer token via `identity::open` and `Identity::access_token`, and forwarding `Authorization: Bearer <token>` |
 | `place` | `sql` | `upsert_place` — parameterized `INSERT … ON CONFLICT` upsert, rejecting bad coordinates with a structured JSON error body (`PlaceError`) |
 | `place` | `sql` + `FromRow` | `nearby_places` — bounding-box `SELECT` refined by haversine |
@@ -49,6 +49,17 @@ retry without a separate read. A write that races another writer is retried
 by `update_json` itself. The closure then reads the other writer's version
 and answers the same `409`. A tenant that is not a portable key segment is
 refused with `400` before the store is read.
+
+`GET /examples/patterns/quotas/{tenant}` returns `200 OK` with `tenant`,
+`version` and `limit` as JSON. Reading leaves the quota and its version
+unchanged. Use the returned `version` as `expected_version` in a `PUT`. If
+another writer updates the quota in between, the `PUT` returns
+`409 Conflict`. Read again to see the new limit before deciding whether to
+retry.
+
+If the tenant has no quota, `GET` returns `404 Not Found` without creating
+one. Like `PUT`, `GET` returns `400 Bad Request` for a tenant name
+containing anything other than ASCII letters, digits, `_` or `-`.
 
 ## Upstream bearer-token authentication (`Identity::access_token`)
 
